@@ -1,6 +1,13 @@
 {
   "version": "field-v01",
   "tickSeconds": 1,
+  "tactics": {
+    "arrowAttack": 1.20, "arrowExposedLoss": 1.35, "wingAttack": 1.15,
+    "centerDefense": 0.80, "ringDefense": 1.20, "ringSpeed": 0.60,
+    "halfWidth": 1.9, "halfDepth": 1.6, "pushPerTick": 0.40,
+    "stoneRange": 55, "stoneRadius": 4, "stoneDamage": 38,
+    "stoneReload": 14, "stoneFlight": 2, "heavyLoss": 24
+  },
   "deployment": { "columns": 6, "rows": 4, "maxSquads": 8, "maxReserves": 2, "cell": 4, "rearInset": 2, "depth": 64, "supportRadius": 6, "meleeRange": 2, "flankOffset": 4 },
   "units": [
     { "unit": "Spear", "attack": 100, "defense": 100, "speed": 1, "range": 2, "versus": [1, 0.85, 1, 1.4] },

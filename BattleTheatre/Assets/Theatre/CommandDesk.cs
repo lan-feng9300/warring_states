@@ -1,0 +1,57 @@
+using System;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UI;
+using WarringStates.BattleCore;
+using WarringStates.BattleCore.FieldBattle;
+
+namespace Hexi
+{
+    public sealed partial class Theatre
+    {
+        RectTransform orderPanel;
+        Text actorLabel,enemyLabel,budgetLabel;
+        int actorIndex,enemyIndex;
+        void ToggleOrders(){
+            if(sim.Complete||replaying)return;
+            if(orderPanel==null){
+                orderPanel=Panel("临阵调度",canvas,34,330,645,460,C("27332e"));var p=orderPanel;
+                Label(p,"军令台",20,13,240,52,31,C("f1dfb5"),true);
+                Button(p,"收起",528,16,96,42,ToggleOrders);
+                actorLabel=Button(p,"",20,74,290,47,()=>{actorIndex++;RefreshOrders();});
+                enemyLabel=Button(p,"",325,74,299,47,()=>{enemyIndex++;RefreshOrders();});
+                string[] names={"全军稳守","全军强攻","侧翼包抄","全军撤退","坚守","突击目标","回撤","投入后备","击鼓催阵","死战破阵","声东击西","结束追捕"};
+                var types=new[]{CommandType.Hold,CommandType.Charge,CommandType.FallBack,CommandType.DeployReserve,CommandType.Rally,CommandType.Breakthrough,CommandType.Feint,CommandType.EndPursuit};
+                for(int i=0;i<12;i++){
+                    int n=i;Button(p,names[i],20+(i%4)*153,145+(i/4)*62,145,48,
+                        ()=>Queue(n<4?CommandType.SetStance:types[n-4],n<4?(Stance?)n:null));
+                }
+                Button(p,"伏骑入林 / 出击",20,345,245,48,()=>{Maneuver();if(pending!=null)CloseOrders();});
+                budgetLabel=Label(p,"",275,342,352,65,17,C("e4bb72"));
+            }else orderPanel.gameObject.SetActive(!orderPanel.gameObject.activeSelf);
+            RefreshOrders();
+        }
+        void CloseOrders(){if(orderPanel!=null)orderPanel.gameObject.SetActive(false);}
+        FieldSquad[] Own()=>sim.Squads.Where(s=>s.Side==BattleSide.Player&&s.Soldiers>0&&s.Flight==FlightFate.None).ToArray();
+        FieldSquad[] VisibleEnemy()=>sim.Squads.Where(s=>s.Side==BattleSide.Enemy&&s.Active&&!s.Concealed).ToArray();
+        void RefreshOrders(){
+            if(orderPanel==null||!orderPanel.gameObject.activeSelf)return;
+            var a=Own();var e=VisibleEnemy();
+            string Name(FieldSquad s)=>UnitName(s)+" · "+s.Id+"　"+s.Soldiers+(s.Reserve?" 后备":"");
+            actorLabel.text=a.Length==0?"无可用编队":"我军　"+Name(a[actorIndex%a.Length])+" ›";
+            enemyLabel.text=e.Length==0?"无可见目标":"敌军　"+Name(e[enemyIndex%e.Length])+" ›";
+            budgetLabel.text=$"军威 {sim.Authority(BattleSide.Player):0}　局部令冷却 {Math.Max(0,sim.LocalReadyAt(BattleSide.Player)-sim.Tick-1)} 秒";
+        }
+        void Queue(CommandType type,Stance? stance){
+            if(pending!=null)return;
+            var a=Own();var e=VisibleEnemy();
+            var actor=a.Length==0?null:a[actorIndex%a.Length];
+            var target=e.Length==0?null:e[enemyIndex%e.Length];
+            bool needsActor=type!=CommandType.SetStance&&type!=CommandType.Feint&&type!=CommandType.EndPursuit;
+            pending=new BattleCommand{Id="dispatch/"+(sim.Tick+1),Side=BattleSide.Player,Tick=sim.Tick+1,
+                Type=type,Stance=stance,SquadId=needsActor?actor?.Id:null,
+                TargetSquadId=type==CommandType.Feint||type==CommandType.Charge?target?.Id:null};
+            CloseOrders();if(paused)TogglePause();
+        }
+    }
+}

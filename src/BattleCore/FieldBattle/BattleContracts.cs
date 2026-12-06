@@ -8,6 +8,7 @@ namespace WarringStates.BattleCore.FieldBattle
     {
         public string BattleId = "";
         public string RulesVersion = "";
+        public bool CommandBattle;
         public uint Seed;
         public CoverPatch[] Woodland = Array.Empty<CoverPatch>();
         public ArmyInput Player = new ArmyInput(), Enemy = new ArmyInput();
@@ -26,6 +27,9 @@ namespace WarringStates.BattleCore.FieldBattle
 
     public sealed class ArmyInput
     {
+        public ArmyFormation Shape;
+        public MusterStock? Stock;
+        public string? BatteryCrewId;
         public string CommanderId = "";
         public Stance Stance;
         public AiTemplate? Controller;
@@ -79,6 +83,7 @@ namespace WarringStates.BattleCore.FieldBattle
         public BattleSide Side { get; }
         public UnitType Unit { get; }
         public int Initial { get; }
+        public int FacingOctant { get; }
         public decimal Training { get; }
         public int Soldiers { get; internal set; }
         public decimal X { get; internal set; }
@@ -114,6 +119,7 @@ namespace WarringStates.BattleCore.FieldBattle
             Unit = input.Unit;
             Side = side;
             Initial = Soldiers = input.Soldiers;
+            FacingOctant = input.FacingOctant;
             Training = input.Training;
             Morale = input.Morale ?? throw new ArgumentException("Missing initial morale.");
             Formation = input.Formation;
@@ -127,6 +133,9 @@ namespace WarringStates.BattleCore.FieldBattle
 
     internal sealed class FieldArmy
     {
+        internal readonly ArmyFormation Shape;
+        internal readonly FieldSquad? Battery;
+        internal int NextStone;
         internal readonly string Commander;
         internal readonly AiTemplate? Controller;
         internal readonly BattleSide Side;
@@ -139,6 +148,9 @@ namespace WarringStates.BattleCore.FieldBattle
         internal decimal Authority, Impact;
         internal FieldArmy(ArmyInput army, BattleSide side, FieldRules rules)
         {
+            if (!Enum.IsDefined(typeof(ArmyFormation),army.Shape) || (army.Stock!=null && !army.Stock.Allows(army.Squads)) ||
+                army.Squads.Any(s=>s.FacingOctant<0 || s.FacingOctant>7)) throw new ArgumentException("Invalid formation, stock or facing.");
+            Shape=army.Shape;
             Commander = army.CommanderId;
             Controller = army.Controller;
             Stance = army.Stance;
@@ -158,6 +170,7 @@ namespace WarringStates.BattleCore.FieldBattle
                     new[] { s.Energy, s.Formation, s.Training, s.Morale.Value }.Any(v => v < 0 || v > 100))
                     throw new ArgumentException("Invalid squad: " + s.Id);
             Squads = army.Squads.OrderBy(s => s.Id, StringComparer.Ordinal).Select(s => new FieldSquad(s, side, grid)).ToArray();
+            if(army.BatteryCrewId!=null) Battery=Squads.SingleOrDefault(s=>s.Id==army.BatteryCrewId) ?? throw new ArgumentException("Unknown siege crew.");
             Initial = Squads.Sum(s => (long)s.Initial);
         }
     }

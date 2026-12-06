@@ -31,6 +31,12 @@ namespace WarringStates.BattleCore.FieldBattle
             rules.Validate();
             if (input.RulesVersion != rules.Version || string.IsNullOrWhiteSpace(input.BattleId))
                 throw new ArgumentException("Invalid battle ID or incompatible balance version.");
+            commandBattle=input.CommandBattle;
+            if(commandBattle){
+                rules.Tactics.Validate(rules.Deployment);
+                if(input.Player.Shape==ArmyFormation.None || input.Enemy.Shape==ArmyFormation.None)
+                    throw new ArgumentException("Choose an initial formation.");
+            }
             this.rules = rules;
             battleId = input.BattleId;
             seed = input.Seed;
@@ -113,8 +119,12 @@ namespace WarringStates.BattleCore.FieldBattle
         private static decimal Distance(FieldSquad a, FieldSquad b) => Math.Abs(a.X - b.X) + Math.Abs(a.Y - b.Y);
         private static bool Front(FieldSquad defender, FieldSquad attacker)
         {
-            decimal forward = (attacker.Y - defender.Y) * defender.Direction;
-            return forward > 0 && forward >= Math.Abs(attacker.X - defender.X);
+            decimal x=(attacker.X-defender.X)*defender.Direction, y=(attacker.Y-defender.Y)*defender.Direction;
+            int octant=defender.FacingOctant;
+            int fx=octant>=1 && octant<=3?1:octant>=5?-1:0;
+            int fy=octant==0 || octant==1 || octant==7?1:octant>=3 && octant<=5?-1:0;
+            decimal forward=x*fx+y*fy;
+            return forward>0 && forward>=Math.Abs(x*fy-y*fx);
         }
         private static BattleEvent CopyEvent(BattleEvent e) => new BattleEvent
         {

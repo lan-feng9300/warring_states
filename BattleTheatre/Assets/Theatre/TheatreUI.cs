@@ -49,7 +49,7 @@ namespace Hexi
             hanCount=Label(bottom,"",30,9,225,53,24,paper,true);lastEvent=Label(bottom,"盾列迎敌　·　弓手候令",257,11,456,50,20,gold);
             pauseText=Button(bottom,"暂停",754,19,103,44,TogglePause);speedText=Button(bottom,"1×",869,19,80,44,()=>speed=speed==1?2:speed==2?.5f:1);
             zoomText=Button(bottom,"近观",961,19,98,44,()=>closeView=!closeView);
-            Button(bottom,"伏骑号令",1071,19,139,44,()=>Maneuver());Button(bottom,"重开军议",1222,19,182,44,()=>UnityEngine.SceneManagement.SceneManager.LoadScene(0));
+            Button(bottom,"打开军令",1071,19,139,44,ToggleOrders);Button(bottom,"重开军议",1222,19,182,44,()=>UnityEngine.SceneManagement.SceneManager.LoadScene(0));
             focus=Panel("战术聚光",h,0,0,1440,900,Color.white).gameObject;var fogRect=(RectTransform)focus.transform;fogRect.anchorMin=Vector2.zero;fogRect.anchorMax=Vector2.one;fogRect.offsetMin=fogRect.offsetMax=Vector2.zero;
             spot=new Material(Resources.Load<Shader>("BattleFocus"));focus.GetComponent<Image>().material=spot;
             focusText=Label(focus.transform,"",0,580,1440,112,67,gold,true,TextAnchor.MiddleCenter);focusText.fontStyle=FontStyle.Bold;
@@ -63,7 +63,7 @@ namespace Hexi
             briefCount=Label(b,"",32,267,424,36,19,muted);composition=Label(b,"",32,310,425,84,25,gold);
             briefDetail=Label(b,"",32,404,421,44,24,paper,true);
             scout=Label(b,"",32,476,414,35,18,muted);ambush=Label(b,"",32,517,414,70,22,paper);
-            Button(b,"更换军师",32,628,154,55,()=>{scouted=!scouted;Brief();});Button(b,"传令开战   →",200,628,245,55,Begin,true);
+            Button(b,"更换军师",32,628,154,55,()=>{scouted=!scouted;Brief();});Button(b,"点兵布阵   →",200,628,245,55,OpenDeployment,true);
         }
         void Brief(){
             hud.SetActive(false);briefPanel.SetActive(true);
@@ -77,7 +77,7 @@ namespace Hexi
             ambush.text=reveal?"已识破伏兵：后阵尚有一千魏骑待命。":"斥候未探明魏军后阵。";
         }
         void UpdateHud(){
-            if(!started)return;
+            if(!started||finished!=null)return;RefreshOrders();
             clock.text=$"{sim.Tick/60:00} : {sim.Tick%60:00}    "+(sim.Complete?"终局":paused?"暂停":"交战");
             int Total(BattleSide side)=>sim.Squads.Where(s=>s.Side==side&&!s.Routed&&s.Flight==FlightFate.None).Sum(s=>s.Soldiers);
             hanCount.text="韩　"+Total(BattleSide.Player).ToString("N0");weiCount.text=Total(BattleSide.Enemy).ToString("N0")+"　人";

@@ -18,6 +18,7 @@ namespace WarringStates.BattleCore.FieldBattle
                 if (s.Flight != FlightFate.None || s.Soldiers == 0) continue;
                 var a = Army(s.Side);
                 var speed = rules.Units[(int)s.Unit].Speed * (TerrainAt(s)?.SpeedFactor ?? 1);
+                if(commandBattle && a.Shape==ArmyFormation.Ring) speed*=rules.Tactics.RingSpeed;
                 if (a.Stance == Stance.Withdraw || s.Routed)
                 {
                     next[i] = Towards(s, s.X, Home(s), rules.End.EscapeSpeed);
@@ -39,6 +40,7 @@ namespace WarringStates.BattleCore.FieldBattle
                     enemies = enemies.Where(f => Lane(f.X) == (int)s.OrderedZone.Value);
                 s.Target = (local == CommandType.Charge ? marked : null) ?? enemies.OrderBy(f => Distance(s, f)).FirstOrDefault();
                 if (s.Target != previous) s.RunUp = 0;
+                if (commandBattle && a.Battery==s) continue;
                 if (s.CoverObjective != null)
                 {
                     var patch = s.CoverObjective;
@@ -64,6 +66,7 @@ namespace WarringStates.BattleCore.FieldBattle
                 else if (local == CommandType.Charge && s.OrderedZone.HasValue)
                     next[i] = Towards(s, GateX((int)s.OrderedZone.Value), rules.Deployment.Depth / 2, speed);
             }
+            if(commandBattle) ResolveContact(next);
             for (int i = 0; i < squads.Length; i++)
             {
                 var s = squads[i];

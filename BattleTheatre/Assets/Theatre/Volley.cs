@@ -12,6 +12,38 @@ namespace Hexi
             for(int i=0;i<10;i++)sparks.Add(new Spark{Origin=point+Random.insideUnitCircle*.28f,
                 Velocity=new Vector2(Random.Range(-2.3f,2.3f),Random.Range(.4f,2.9f))});
         }
+        struct Boulder{public Vector2 A,B;public float Age,Flight;}
+        struct Fragment{public Vector2 A,V;public float Age;}
+        readonly List<Boulder> boulders=new List<Boulder>();
+        readonly List<Fragment> fragments=new List<Fragment>();
+        public void Scatter(Vector2 at){
+            for(int i=0;i<12;i++)fragments.Add(new Fragment{A=at+Random.insideUnitCircle*.7f,V=new Vector2(Random.Range(-2.6f,2.6f),Random.Range(2,5))});
+        }
+        public void Throw(Vector2 a,Vector2 b,int flight){boulders.Add(new Boulder{A=a,B=b,Flight=flight});}
+        public void Clear(){arrows.Clear();sparks.Clear();fragments.Clear();boulders.Clear();mesh.Clear();}
+        public bool StoneVisible=>boulders.Exists(s=>s.Age<s.Flight);
+        void SiegeEffects(float dt){
+            for(int i=boulders.Count-1;i>=0;i--){
+                var s=boulders[i];s.Age+=dt;boulders[i]=s;float t=s.Age/s.Flight;
+                if(t<1){
+                    var p=Vector2.Lerp(s.A,s.B,t)+Vector2.up*(6*4*t*(1-t));
+                    for(int j=0;j<16;j++)Tri(p,p+Circle(j,16)*.42f,p+Circle(j+1,16)*.42f,new Color32(35,33,31,255));
+                }else{
+                    float after=s.Age-s.Flight;if(after>.55f){boulders.RemoveAt(i);continue;}
+                    float radius=.35f+after*4.8f;var color=new Color32(245,208,143,(byte)(255*(1-after/.55f)));
+                    for(int j=0;j<28;j++){var a=Circle(j,28);var b=Circle(j+1,28);a.y*=.48f;b.y*=.48f;
+                        Tri(s.B+a*radius,s.B+b*radius,s.B+b*(radius+.16f),color);
+                        Tri(s.B+a*radius,s.B+b*(radius+.16f),s.B+a*(radius+.16f),color);}
+                }
+            }
+            for(int i=fragments.Count-1;i>=0;i--){
+                var f=fragments[i];f.Age+=dt;if(f.Age>.8f){fragments.RemoveAt(i);continue;}fragments[i]=f;
+                var p=f.A+f.V*f.Age+Vector2.down*6*f.Age*f.Age;
+                var v=(Vector2)(Quaternion.Euler(0,0,260*f.Age)*Vector2.up)*.21f;var w=Vector2.Perpendicular(v)*.55f;
+                var c=new Color32(96,63,43,245);Tri(p+v+w,p-v+w,p-v-w,c);Tri(p+v+w,p-v-w,p+v-w,c);
+            }
+        }
+        static Vector2 Circle(int i,int n){float a=i*2*Mathf.PI/n;return new Vector2(Mathf.Cos(a),Mathf.Sin(a));}
         readonly List<Arrow> arrows=new List<Arrow>();
         readonly List<Vector3> vertices=new List<Vector3>();
         readonly List<Color32> colors=new List<Color32>();
@@ -54,6 +86,7 @@ namespace Hexi
                 var p=s.Origin+s.Velocity*s.Age;var n=Vector2.Perpendicular(s.Velocity).normalized*.037f;
                 Tri(p+n,p+s.Velocity*.12f,p-n,new Color32(255,249,220,255));
             }
+            SiegeEffects(dt);
             mesh.Clear();mesh.SetVertices(vertices);mesh.SetColors(colors);mesh.SetTriangles(tris,0);mesh.RecalculateBounds();
         }
     }

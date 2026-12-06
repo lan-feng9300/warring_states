@@ -38,6 +38,15 @@ namespace Hexi
             t.SetPixels32(pixels);t.Apply(false,true);
             var s=Sprite.Create(t,new Rect(0,0,W,H),pivot,ppu,0,SpriteMeshType.FullRect);s.name=name;return s;
         }
+        public static Sprite Catapult(){
+            var d=new Cutout();var wood=Ink("805a36");var iron=Ink("373b32");var rope=Ink("d3b37d");
+            d.Stroke(iron,14,17,79,17,4);d.Stroke(wood,21,19,39,50,3);d.Stroke(wood,64,19,39,50,3);
+            d.Stroke(rope,16,16,69,16,1);d.Stroke(iron,21,39,81,69,3);d.Stroke(wood,22,40,82,70,1.5f);
+            d.Stroke(rope,81,69,86,48,1);d.Poly(iron,77,49,92,50,87,43,81,43);
+            d.Poly(wood,14,40,27,42,26,28,16,27);
+            foreach(int x in new[]{22,66}){d.Stroke(iron,x,13,x,13,8);d.Stroke(wood,x,13,x,13,5);d.Stroke(rope,x,13,x,13,2);}
+            return d.Bake("投石车",26,new Vector2(.5f,.06f));
+        }
         public static Sprite Soldier(UnitType type,bool red,int pose){
             var d=new Cutout();var dark=Ink("242a29");var iron=Ink("58605b");var glint=Ink("b5baa0");var skin=Ink("c6a17b");
             var cloth=Ink(red?"953e30":"255d5d");var light=Ink(red?"c76947":"54928a");var gold=Ink("d6ad67");

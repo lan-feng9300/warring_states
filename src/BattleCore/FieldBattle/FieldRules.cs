@@ -9,6 +9,7 @@ namespace WarringStates.BattleCore.FieldBattle
     {
         public string Version = "";
         public int TickSeconds;
+        public TacticalRules Tactics = new TacticalRules();
         public DeploymentRules Deployment = new DeploymentRules();
         public TroopRules[] Units = Array.Empty<TroopRules>();
         public HighlightRules[] Highlights = Array.Empty<HighlightRules>();

@@ -14,8 +14,10 @@ namespace WarringStates.BattleCore.FieldBattle
             internal bool Highlight => Cause.Length > 0;
         }
 
-        private bool InRange(FieldSquad s, FieldSquad f) => Distance(s, f) <= rules.Units[(int)s.Unit].Range;
-        private bool Melee(FieldSquad s, FieldSquad f) => Distance(s, f) <= rules.Deployment.MeleeRange;
+        private decimal Reach(FieldSquad s,FieldSquad f) => commandBattle ?
+            Math.Max(0,Math.Abs(s.X-f.X)-2*rules.Tactics.HalfWidth)+Math.Max(0,Math.Abs(s.Y-f.Y)-2*rules.Tactics.HalfDepth) : Distance(s,f);
+        private bool InRange(FieldSquad s, FieldSquad f) => Reach(s, f) <= rules.Units[(int)s.Unit].Range;
+        private bool Melee(FieldSquad s, FieldSquad f) => Reach(s, f) <= rules.Deployment.MeleeRange;
         private bool Braced(FieldSquad s, FieldSquad f) => s.Unit == UnitType.Spear && s.Holding && !s.Moved &&
             s.Formation >= rules.Highlights[(int)UnitType.Spear].MinFormation && Front(s, f);
         private bool Charging(FieldSquad s) => s.Unit == UnitType.Cavalry && s.Active && !s.FallingBack &&
@@ -42,6 +44,7 @@ namespace WarringStates.BattleCore.FieldBattle
             var engaged = new HashSet<FieldSquad>();
             foreach (var s in squads.Where(s => s.Active))
             {
+                if(commandBattle && Army(s.Side).Battery==s)continue;
                 var rule = rules.Highlights[(int)s.Unit];
                 var f = s.Target;
                 if (s.Unit == UnitType.Spear && s.Holding)
@@ -58,6 +61,7 @@ namespace WarringStates.BattleCore.FieldBattle
                 engaged.Add(f);
                 hits.Add(SampleHit(s, f, rule));
             }
+            if(commandBattle) Artillery(hits);
             // A run-up is consumed on contact, even when a brace cancels the charge.
             foreach (var h in hits.Where(h => h.Source.Unit == UnitType.Cavalry && Melee(h.Source, h.Target)))
                 h.Source.RunUp = 0;
@@ -96,9 +100,12 @@ namespace WarringStates.BattleCore.FieldBattle
             decimal Effect(decimal stat) => p.BaseEffect + (1 - p.BaseEffect) * stat / 100;
             decimal multiplier = s.Holding ? p.SteadyDamage : a.Stance == Stance.Assault ? p.AssaultDamage : 1;
             bool covered = s.Unit == UnitType.Archer && !Melee(s, f) && Covered(s, f);
+            if(commandBattle && s.Unit==UnitType.Archer && !Melee(s,f))
+                Log("ArrowVolley",s,f,"弓列放箭");
             bool charge = Charging(s);
             bool blocked = charge && Braced(f, s);
             if (s.Unit == UnitType.Archer) multiplier *= Melee(s, f) ? p.ArcherMelee : covered ? p.ShieldBlock : 1;
+            if(commandBattle) multiplier*=FormationFactor(s,f);
             if (charge) multiplier *= blocked ? p.BracedMultiplier : p.ChargeMultiplier;
             if (blocked) Log("ChargeBlocked", f, s, "正面拒马取消冲锋爆发");
             var h = new Hit { Source = s, Target = f, Damage = s.Soldiers * p.DamageRate * troop.Attack /
