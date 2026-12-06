@@ -25,7 +25,7 @@ public sealed partial class CampaignBoard : MonoBehaviour
     Campaign world; CampaignConfig cfg; Canvas canvas; RectTransform page; Font font;
     int tab=5; bool ledgerOpen; string selected="新郑", army="", message="", post="Premier";
     decimal[] prior; bool showChange; Rect lastSafe;
-    string Candidate(string id)=>id=="Premier"?cfg.Academy.Name:names[id]+"专才";
+    string Candidate(string id)=>cfg.Nations.First(n=>n.Id==player).Roster.First(p=>p.Id==id).Name;
     static string Delta(decimal v)=>v.ToString("+0.0;-0.0;0.0");
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Launch(){if(FindAnyObjectByType<CampaignBoard>()==null)new GameObject("韩国经营台").AddComponent<CampaignBoard>();}
@@ -39,6 +39,7 @@ public sealed partial class CampaignBoard : MonoBehaviour
         font=Font.CreateDynamicFontFromOSFont(new[]{"PingFang SC","Hiragino Sans GB","Heiti SC","Noto Sans CJK SC","Microsoft YaHei","Arial"},24);
         cfg=JsonConvert.DeserializeObject<CampaignConfig>(Resources.Load<TextAsset>("campaign_v01").text);
         JsonConvert.DeserializeObject<RealmScenario>(Resources.Load<TextAsset>("realms29").text).Apply(cfg);
+        portraitSlots=JsonConvert.DeserializeObject<Dictionary<string,Dictionary<string,int>>>(Resources.Load<TextAsset>("FieldArt/portrait-slots").text);
         foreach(var n in cfg.Nations)names[n.Id]=n.Name;
         foreach(var site in cfg.Cities){nodes.Add(site.Id,new Vector2(site.X,site.Y));names[site.Id]=site.Id;}
         world=new Campaign(cfg,1011,player);
@@ -122,11 +123,11 @@ public sealed partial class CampaignBoard : MonoBehaviour
         else if(tab==0)Map();
         else if(tab==5) NationalTerritory();
         else{
-            if(tab==3 && !ledgerOpen)HeroCard();
+            if(tab==3 && !ledgerOpen)TalentRoll();
             else Ledger(f);
             Box("案牍",452,138,962,570,Paper);
-            Label(tabs[tab],478,149,780,62,35,Ink,true);
-            if(tab==1)Offices();else if(tab==2)ArmyPanel();else if(tab==3)Academy(f);else Report();
+            Label(tab==3?"人物列传":tabs[tab],478,149,780,62,35,Ink,true);
+            if(tab==1)Offices();else if(tab==2)ArmyPanel();else if(tab==3)TalentDetail(f);else Report();
         }
         if(Time.unscaledTime<newsUntil)ShowNews();
         Label(message,28,706,1078,34,19,Gold);
@@ -161,17 +162,7 @@ public sealed partial class CampaignBoard : MonoBehaviour
                 if(showChange)Label(Delta(f[i]-prior[i]),270,row,130,34,19,Muted,false,TextAnchor.MiddleRight);
             }
         }
-        if(tab==3)Btn("portrait","返回人物牌",52,644,190,44,()=>{ledgerOpen=false;Draw();});
-    }
-    void HeroCard(){
-        Box("金边",24,138,403,570,Gold);Box("人物牌",28,142,395,562,Rgb(92,41,38));
-        Box("内边",43,157,365,532,Rgb(140,77,56));Box("底",45,159,361,528,Rgb(92,41,38));
-        Paint("scholar",129,161,230,240);
-        Label("相 国",67,177,160,54,25,Gold,true);
-        Label(cfg.Academy.Name,70,365,320,124,78,Paper,true);
-        Label($"{cfg.Academy.PupilAge+world.Month/12} 岁   ·   {cfg.Academy.PotentialStars}星潜力",77,439,310,47,26,Gold);
-        Label($"治政    {world.YouthSkill:0.0}   /   {cfg.Academy.Potential}",76,504,320,53,27,Paper,true);
-        Btn("ledger","查看收支",78,602,227,50,()=>{ledgerOpen=true;Draw();});
+        if(tab==3)Btn("portrait","返回名册",52,644,190,44,()=>{ledgerOpen=false;Draw();});
     }
     void Advance(int steps){
         var n=world.Nations[player];int month=world.Month;
@@ -217,7 +208,7 @@ public sealed partial class CampaignBoard : MonoBehaviour
         Label("在役与休整",478,228,890,49,29,Ink,true);
         int i=0;foreach(var a in world.Armies.Values.Where(a=>a.Nation==player)){
             string id=a.Id;int y=305+i++*135;
-            Label($"{(id==player+"1"?"一军":"二军")}   {a.Soldiers:N0} 人    训练 {a.Training:0}    精力 {a.Energy}    伤兵 {world.Injuries.Where(q=>q.Army==id).Sum(q=>q.Count)}",480,y,890,40,23,Ink);
+            Label($"{(id==player+"1"?"一军":"二军")} {a.Commander}   {a.Soldiers:N0} 人    训练 {a.Training:0}    精力 {a.Energy}    伤兵 {world.Injuries.Where(q=>q.Army==id).Sum(q=>q.Count)}",480,y,890,40,23,Ink);
             Btn("levy"+id,"征兵",480,y+48,130,45,()=>Act(w=>w.Recruit(id,w.MonthlyLevyLimit(player))>0,"已从生产人口动员。","本月已动员、余额不足或部队在途。"));
             Btn("release"+id,"复员",623,y+48,130,45,()=>Act(w=>w.Demobilize(id,cfg.Rules.LevyLimit)>0,"已转回生产人口。","当前无法复员。"));
         }
@@ -234,23 +225,38 @@ public sealed partial class CampaignBoard : MonoBehaviour
         }
     }
     void Academy(decimal[] f){
-        var a=cfg.Academy;
+        var a=world.Academy;
         bool appointed=world.OfficeHolder(player,"Premier")=="Premier";
-        Label($"{a.Name}    {a.PupilAge+world.Month/12} 岁   /   "+(world.YouthCaptured?"被俘":appointed?"在任相国":"待任相国"),478,217,900,44,30,Ink,true);
-        int stars=world.YouthSkill>=cfg.Academy.Potential*.94m?a.PotentialStars:a.StartingStars;
-        Label($"当前 {stars} 星 · 治政 {world.YouthSkill:0.0}     潜力 {a.PotentialStars} 星 · 上限 {a.Potential:0}     成长空间 {a.Potential-world.YouthSkill:0.0}",478,270,910,40,22,Teal,true);
-        Label("成长预测    假设安全在朝、俸禄充足，维持当前培养安排",478,319,900,34,19,Muted);
-        for(int i=0;i<4;i++){
-            int m=i*6;decimal skill=world.ProjectedSkill(m,world.Mentoring);
-            float height=10+75*(float)((skill-a.PupilSkill)/(a.Potential-a.PupilSkill));
-            Box("治政预测",480+i*215,425-height,180,height,Teal);
-            Label((m==0?"当前":$"{m} 月后")+$"   {skill:0.0}",480+i*215,426,196,32,19,Ink);
-        }
+        CourtPortrait("Premier",481,225,222);
+        Label($"{a.Name}   ·   {a.Stars} 星     {a.PupilAge+world.Month/12} 岁   /   "+(world.YouthCaptured?"被俘":appointed?"在任相国":"待任相国"),734,217,654,44,30,Ink,true);
+        Label($"治政 {world.YouthSkill:0.0}   /   上限 {a.Potential:0}      可提升 {a.Potential-world.YouthSkill:0.0}",734,270,654,40,22,Teal,true);
+        Label("治政走势预测   ·   按当前培养安排、俸禄充足估算",734,313,654,32,19,Muted);
+        DrawSkillForecast();
         Quarter(f,478,470);
-        Btn("genius","任命相国",478,558,176,49,()=>Act(w=>w.Appoint(player,"Premier","Premier"),cfg.Academy.Name+"就任，绿色数字为本次任命带来的季度增量。","当前无法任命。"),true,world.YouthHired && !appointed);
+        Btn("genius","任命相国",478,558,176,49,()=>Act(w=>w.Appoint(player,"Premier","Premier"),world.Academy.Name+"就任，绿色数字为本次任命带来的季度增量。","当前无法任命。"),true,world.YouthHired && !appointed);
         bool next=!world.Mentoring;
         Btn("guide",next?"安排指导":"暂停指导",672,558,176,49,()=>Act(w=>w.GuideYouth(next),"指导安排已更新。","导师条件不足。"),false,world.YouthHired);
-        Label("守住"+Seat+"，失守会使"+cfg.Academy.Name+"被俘。",478,632,905,46,21,Ochre,true);
+        Label("守住"+Seat+"，失守会使"+world.Academy.Name+"被俘。",478,632,905,46,21,Ochre,true);
+    }
+    void DrawSkillForecast(){
+        const int left=776, top=365, width=542, height=56, horizon=18;
+        var chart=Rect("治政成长折线",left,top,width,height).gameObject.AddComponent<MapStrokes>();
+        chart.raycastTarget=false;
+        var academy=world.Academy;
+        decimal range=Math.Max(1m,academy.Potential-academy.PupilSkill);
+        Vector2 previous=default;
+        chart.Add(new Vector2(0,height),new Vector2(width,height),1,Muted);
+        for(int month=0;month<=horizon;month++){
+            decimal skill=world.ProjectedSkill(month,world.Mentoring);
+            var point=new Vector2(width*month/(float)horizon,height*(1-Mathf.Clamp01((float)((skill-academy.PupilSkill)/range))));
+            if(month>0)chart.Add(previous,point,3,Teal);
+            previous=point;
+            if(month%6!=0)continue;
+            float x=left+point.x,y=top+point.y;
+            Box("取样点",x-4,y-4,8,8,Teal);
+            Label(skill.ToString("0.0"),x-50,y-29,100,25,18,Ink,true,TextAnchor.MiddleCenter);
+            Label(month==0?"当前":month+" 月后",x-56,429,112,28,18,Muted,false,TextAnchor.MiddleCenter);
+        }
     }
     void Report(){
         Label("本季实账",478,224,920,48,29,Ink,true);
@@ -266,7 +272,7 @@ public sealed partial class CampaignBoard : MonoBehaviour
         string dir=Environment.GetEnvironmentVariable("CAMPAIGN_SCREENSHOTS");
         if(string.IsNullOrEmpty(dir))yield break;
         Directory.CreateDirectory(dir);
-        var steps=minor?new[]{"pickYiqu","startCountry","tab0","node义渠","wardPalace","buildPalace","blankCity","returnCapital"}:realms?new[]{"pickQin","land义渠","pickHan","startCountry","tab0","node新郑","cityIntel","preview","country","annex","closeMap","node大梁","cityIntel","annex","closeMap","node安邑","cityIntel","annex","closeMap","node洛邑","cityIntel","annex","closeMap","node上蔡","cityIntel","annex","closeMap","node阳翟","wardPalace","blankCity","returnCapital"}:construction?new[]{"pickHan","startCountry","tab5","capitalCity","wardImperialRoad","buildImperialRoad","tab5","holdingLabel宜阳","returnCity","tab0","node宜阳","expand宜阳","month","month","month","tab5","enterCapital","wardImperialRoad"}:new[]{"pickHan","startCountry","openGenius","genius","tab1","policyTrade","tab0","node新郑","cityIntel","march","turn","month"};
+        var steps=minor?new[]{"pickYiqu","startCountry","tab0","node义渠","wardPalace","buildPalace","blankCity","returnCapital","tab3","talentArms"}:realms?new[]{"pickQin","land义渠","pickHan","startCountry","tab0","node新郑","cityIntel","preview","country","annex","closeMap","node大梁","cityIntel","annex","closeMap","node安邑","cityIntel","annex","closeMap","node洛邑","cityIntel","annex","closeMap","node上蔡","cityIntel","annex","closeMap","node阳翟","wardPalace","blankCity","returnCapital"}:construction?new[]{"pickHan","startCountry","tab5","capitalCity","wardImperialRoad","buildImperialRoad","tab5","holdingLabel宜阳","returnCity","tab0","node宜阳","expand宜阳","month","month","month","tab5","enterCapital","wardImperialRoad"}:new[]{"pickHan","startCountry","tab3","talentNext","talentEducation","talentCivil","talentTreasury","staffVacate","staffAppoint","talentArms","openGenius","genius","tab1","policyTrade","tab0","node新郑","cityIntel","march","turn","month"};
         foreach(string step in steps){
             yield return new WaitForSeconds(.15f);
             var target=buttons[step]; Canvas.ForceUpdateCanvases();
@@ -286,6 +292,10 @@ public sealed partial class CampaignBoard : MonoBehaviour
             var expected=step=="month"?Forecast():null;
             decimal silver=world.Nations[player].Silver, grain=world.Nations[player].Grain;
             ExecuteEvents.Execute(target.gameObject,pointer,ExecuteEvents.pointerClickHandler);
+            if(step=="staffAppoint" && world.OfficeHolder(player,"Treasury")!="Treasury")
+                throw new InvalidOperationException("Roster appointment did not update the office");
+            if(step=="talentArms" && (VisibleTalents().Any(t=>!t.Military) || VisibleTalents().Count==0))
+                throw new InvalidOperationException("Military roster filter failed");
             if(realms && step=="annex" && selected=="大梁" &&
                 (world.Nations["Wei"].IsEliminated || world.Nations["Wei"].CapitalCityId!="安邑"))
                 throw new InvalidOperationException("Wei lost its remaining seat");
@@ -293,7 +303,7 @@ public sealed partial class CampaignBoard : MonoBehaviour
                 throw new InvalidOperationException("Preview and posted balance differ");
             yield return new WaitForSeconds(.28f);
             yield return new WaitForEndOfFrame();
-            if(minor || realms || (construction && (step=="holdingLabel宜阳" || step=="expand宜阳" || step=="capitalCity" || step=="enterCapital" || step=="tab5")) || step=="march" || step=="genius" || step=="policyTrade" || step=="node新郑" || step=="month"){
+            if(minor || realms || (construction && (step=="holdingLabel宜阳" || step=="expand宜阳" || step=="capitalCity" || step=="enterCapital" || step=="tab5")) || step=="march" || step=="tab3" || step=="talentArms" || step=="staffAppoint" || step=="genius" || step=="policyTrade" || step=="node新郑" || step=="month"){
                 var image=ScreenCapture.CaptureScreenshotAsTexture();
                 File.WriteAllBytes(Path.Combine(dir,(realms?world.Eliminations.Count+"-":construction?"construction-":"")+step+".png"),image.EncodeToPNG());Destroy(image);
             }

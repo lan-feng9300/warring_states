@@ -39,6 +39,7 @@ namespace WarringStates.CampaignCore
 
     public sealed class Army
     {
+        public string Commander {get;internal set;}="";
         public string Id { get; internal set; } = "";
         public string Nation { get; internal set; } = "";
         public string At { get; internal set; } = "";

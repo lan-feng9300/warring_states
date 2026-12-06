@@ -96,12 +96,23 @@ public sealed partial class CampaignBoard
         var t=Label("拔 营 出 征",300,347,340,88,42,cream,true,TextAnchor.MiddleCenter);
         StartCoroutine(Pulse(t,1.05f,5));Destroy(shade.gameObject,1.05f);Destroy(plate.gameObject,1.05f);
     }
+    Dictionary<string,Dictionary<string,int>> portraitSlots;
+    void CourtPortrait(string person,float x,float y,float size){
+        Box("肖像金边",x-2,y-2,size+4,size+4,Gold);
+        if(player=="Han" && person=="Premier"){Paint("han-zhao",x,y,size,size);return;}
+        int slot=portraitSlots[player][person];
+        var portrait=Paint("court-"+person,x,y,size,size);
+        const int columns=6, rows=5;
+        const float inset=.003f;
+        portrait.uvRect=new UnityEngine.Rect(slot%columns/(float)columns+inset,1-(slot/columns+1)/(float)rows+inset,
+            1f/columns-2*inset,1f/rows-2*inset);
+    }
     void CommanderCard(){
         var img=Paint("wood",1120,713,299,88);
-        Control("openGenius",img,()=>{tab=3;insideCapital=false;ledgerOpen=false;Draw();},true);
-        Paint("scholar",1130,715,78,83);
-        Label(cfg.Academy.Name,1216,718,186,34,25,cream,true);
-        Label(new string('★',cfg.Academy.PotentialStars),1216,751,179,20,17,Gold,true);
-        Label(world.YouthCaptured?"被俘":"相国  ·  "+cfg.Academy.PotentialStars+"星潜力",1216,771,190,23,15,cream);
+        Control("openGenius",img,()=>{tab=3;insideCapital=false;ledgerOpen=false;talentFilter=0;talentPage=0;talentId="Premier";Draw();},true);
+        CourtPortrait("Premier",1130,718,77);
+        Label(world.Academy.Name,1216,718,186,34,25,cream,true);
+        Label(new string('★',world.Academy.Stars),1216,751,179,20,17,Gold,true);
+        Label(world.YouthCaptured?"被俘":world.OfficeHolder(player,"Premier")=="Premier"?"在任相国":"相国候选",1216,771,190,23,15,cream);
     }
 }

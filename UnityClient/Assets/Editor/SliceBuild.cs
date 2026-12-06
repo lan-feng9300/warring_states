@@ -26,15 +26,15 @@ public static class SliceBuild
         }
         EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(Stage,true)};
         PlayerSettings.defaultInterfaceOrientation=UIOrientation.LandscapeLeft;
-        PlayerSettings.productName="战国 · 列城全景 0.11.3";
-        PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Standalone, "com.warringstates.realms29.cityviews.v0113");
+        PlayerSettings.productName="战国 · 列国群像 0.11.3";
+        PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Standalone, "com.warringstates.realms29.courtportraits.v0113");
         PlayerSettings.bundleVersion="0.11.3";
         PlayerSettings.defaultScreenWidth=1440; PlayerSettings.defaultScreenHeight=810;
         PlayerSettings.fullScreenMode=FullScreenMode.Windowed;
     }
     public static void Build(){
         Prepare();
-        var report=BuildPipeline.BuildPlayer(new[]{Stage},"../artifacts/player/战国-列城全景-0.11.3.app",BuildTarget.StandaloneOSX,BuildOptions.Development);
+        var report=BuildPipeline.BuildPlayer(new[]{Stage},"../artifacts/player/战国-列国群像-0.11.3.app",BuildTarget.StandaloneOSX,BuildOptions.Development);
         if(report.summary.result!=BuildResult.Succeeded)throw new System.Exception(report.summary.result.ToString());
     }
 }

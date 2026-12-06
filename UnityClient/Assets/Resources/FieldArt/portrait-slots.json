@@ -1,0 +1,234 @@
+{
+  "Qin": {
+    "Premier": 1,
+    "Commander": 25,
+    "Agriculture": 3,
+    "Treasury": 27,
+    "Military": 9,
+    "Education": 4
+  },
+  "Chu": {
+    "Premier": 2,
+    "Commander": 26,
+    "Agriculture": 4,
+    "Treasury": 28,
+    "Military": 10,
+    "Education": 5
+  },
+  "Qi": {
+    "Premier": 3,
+    "Commander": 27,
+    "Agriculture": 5,
+    "Treasury": 29,
+    "Military": 11,
+    "Education": 6
+  },
+  "Wei": {
+    "Premier": 4,
+    "Commander": 28,
+    "Agriculture": 6,
+    "Treasury": 1,
+    "Military": 12,
+    "Education": 7
+  },
+  "Zhao": {
+    "Premier": 5,
+    "Commander": 29,
+    "Agriculture": 7,
+    "Treasury": 2,
+    "Military": 13,
+    "Education": 8
+  },
+  "Han": {
+    "Premier": 6,
+    "Commander": 1,
+    "Agriculture": 8,
+    "Treasury": 3,
+    "Military": 14,
+    "Education": 9
+  },
+  "Yan": {
+    "Premier": 7,
+    "Commander": 2,
+    "Agriculture": 9,
+    "Treasury": 4,
+    "Military": 15,
+    "Education": 10
+  },
+  "Yiqu": {
+    "Premier": 8,
+    "Commander": 3,
+    "Agriculture": 10,
+    "Treasury": 5,
+    "Military": 16,
+    "Education": 11
+  },
+  "Xirong": {
+    "Premier": 9,
+    "Commander": 4,
+    "Agriculture": 11,
+    "Treasury": 6,
+    "Military": 17,
+    "Education": 12
+  },
+  "Bao": {
+    "Premier": 10,
+    "Commander": 5,
+    "Agriculture": 12,
+    "Treasury": 7,
+    "Military": 18,
+    "Education": 13
+  },
+  "Shu": {
+    "Premier": 11,
+    "Commander": 6,
+    "Agriculture": 13,
+    "Treasury": 8,
+    "Military": 19,
+    "Education": 14
+  },
+  "Ba": {
+    "Premier": 12,
+    "Commander": 7,
+    "Agriculture": 14,
+    "Treasury": 9,
+    "Military": 20,
+    "Education": 15
+  },
+  "Yong": {
+    "Premier": 13,
+    "Commander": 8,
+    "Agriculture": 15,
+    "Treasury": 10,
+    "Military": 21,
+    "Education": 16
+  },
+  "Loufan": {
+    "Premier": 14,
+    "Commander": 9,
+    "Agriculture": 16,
+    "Treasury": 11,
+    "Military": 22,
+    "Education": 17
+  },
+  "Dai": {
+    "Premier": 15,
+    "Commander": 10,
+    "Agriculture": 17,
+    "Treasury": 12,
+    "Military": 23,
+    "Education": 18
+  },
+  "Zhongshan": {
+    "Premier": 16,
+    "Commander": 11,
+    "Agriculture": 18,
+    "Treasury": 13,
+    "Military": 24,
+    "Education": 19
+  },
+  "Donghu": {
+    "Premier": 17,
+    "Commander": 12,
+    "Agriculture": 19,
+    "Treasury": 14,
+    "Military": 25,
+    "Education": 20
+  },
+  "Zhou": {
+    "Premier": 18,
+    "Commander": 13,
+    "Agriculture": 20,
+    "Treasury": 15,
+    "Military": 26,
+    "Education": 21
+  },
+  "Zheng": {
+    "Premier": 19,
+    "Commander": 14,
+    "Agriculture": 21,
+    "Treasury": 16,
+    "Military": 27,
+    "Education": 22
+  },
+  "Wey": {
+    "Premier": 20,
+    "Commander": 15,
+    "Agriculture": 22,
+    "Treasury": 17,
+    "Military": 28,
+    "Education": 23
+  },
+  "Song": {
+    "Premier": 21,
+    "Commander": 16,
+    "Agriculture": 23,
+    "Treasury": 18,
+    "Military": 29,
+    "Education": 24
+  },
+  "Lai": {
+    "Premier": 22,
+    "Commander": 17,
+    "Agriculture": 24,
+    "Treasury": 19,
+    "Military": 1,
+    "Education": 25
+  },
+  "Lu": {
+    "Premier": 23,
+    "Commander": 18,
+    "Agriculture": 25,
+    "Treasury": 20,
+    "Military": 2,
+    "Education": 26
+  },
+  "Ju": {
+    "Premier": 24,
+    "Commander": 19,
+    "Agriculture": 26,
+    "Treasury": 21,
+    "Military": 3,
+    "Education": 27
+  },
+  "Cai": {
+    "Premier": 25,
+    "Commander": 20,
+    "Agriculture": 27,
+    "Treasury": 22,
+    "Military": 4,
+    "Education": 28
+  },
+  "Xu": {
+    "Premier": 26,
+    "Commander": 21,
+    "Agriculture": 28,
+    "Treasury": 23,
+    "Military": 5,
+    "Education": 29
+  },
+  "Chen": {
+    "Premier": 27,
+    "Commander": 22,
+    "Agriculture": 29,
+    "Treasury": 24,
+    "Military": 6,
+    "Education": 1
+  },
+  "Wu": {
+    "Premier": 28,
+    "Commander": 23,
+    "Agriculture": 1,
+    "Treasury": 25,
+    "Military": 7,
+    "Education": 2
+  },
+  "Yue": {
+    "Premier": 29,
+    "Commander": 24,
+    "Agriculture": 2,
+    "Treasury": 26,
+    "Military": 8,
+    "Education": 3
+  }
+}

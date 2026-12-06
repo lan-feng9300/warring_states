@@ -13,6 +13,46 @@ public class FractureScenarioTests
     }
 
     [Test]
+    public void EveryPlayableCountryStartsWithNamedStaffAlreadyAtWork(){
+        var cfg=Config();
+        foreach(var start in cfg.Nations){
+            var w=new Campaign(cfg,1011,start.Id);
+            Assert.That(start.Roster.Length,Is.EqualTo(6),start.Id);
+            Assert.That(start.Roster.Select(p=>p.Name).Distinct().Count(),Is.EqualTo(6));
+            Assert.That(start.Roster.All(p=>p.Name.Length>0 && p.Stars>=3 && p.Stars<=7),Is.True);
+            Assert.That(w.Nations[start.Id].Silver,Is.EqualTo(start.Silver));
+            Assert.That(w.Armies[start.Id+"1"].Commander,Is.EqualTo(start.Roster.Single(p=>p.Id=="Commander").Name));
+            foreach(var role in new[]{"Agriculture","Treasury","Military","Education"}){
+                Assert.That(w.OfficeHolder(start.Id,role),Is.EqualTo(role));
+                Assert.That(w.OfficerSkill(start.Id,role),Is.EqualTo(start.Roster.Single(p=>p.Id==role).Skill));
+            }
+            var revenue=w.CityIncome(w.Cities[start.Base]).tax;
+            Assert.That(w.Vacate(start.Id,"Treasury"),Is.True);
+            Assert.That(w.CityIncome(w.Cities[start.Base]).tax,Is.LessThan(revenue));
+            var levy=w.MonthlyLevyLimit(start.Id);
+            w.Vacate(start.Id,"Military");
+            Assert.That(w.MonthlyLevyLimit(start.Id),Is.LessThan(levy));
+            Assert.That(w.Academy.Stars,Is.EqualTo(start.Roster[0].Stars));
+            Assert.That(w.ProjectedSkill(6,false),Is.GreaterThan(w.YouthSkill));
+            if(start.Id=="Han")Assert.That(w.Academy.Stars,Is.EqualTo(7));
+            for(int i=0;i<3;i++)w.AdvanceTurn();
+            Assert.That(w.Academy.Stars,Is.EqualTo(start.Roster[0].Stars));
+            w.Audit();
+        }
+    }
+
+    [Test]
+    public void HanZhaoRetainsSevenStarsWhenHisActualSkillGrows(){
+        var cfg=Config();
+        var world=new Campaign(cfg,1011);
+        var start=world.YouthSkill;
+        for(int i=0;i<3;i++)world.AdvanceTurn();
+        Assert.That(world.YouthSkill,Is.GreaterThan(start));
+        Assert.That(world.Academy.Stars,Is.EqualTo(7));
+        Assert.That(world.Academy.Potential,Is.EqualTo(98));
+    }
+
+    [Test]
     public void EveryOpeningHasAValidCapitalAndTheSpecifiedForces(){
         var cfg=Config();
         Assert.That(cfg.Cities.Length,Is.EqualTo(36));

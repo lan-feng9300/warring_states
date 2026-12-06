@@ -9,12 +9,21 @@ namespace WarringStates.CampaignCore
         public int GuardBudget { get; set; }=700;
         public int RaidGrainReserve { get; set; }=450;
     }
+    public sealed class StartingTalent
+    {
+        public string Id {get;set;}="";
+        public string Name {get;set;}="";
+        public int Stars {get;set;}
+        public int Skill {get;set;}
+        public string StartingPost {get;set;}="";
+    }
     public sealed class NationStart
     {
         public NationTier Tier { get; set; }
         public string CapitalCityId { get; set; } = "";
         public string Name { get; set; } = "";
         public string Color { get; set; } = "";
+        public StartingTalent[] Roster {get;set;}=System.Array.Empty<StartingTalent>();
         public string[] Talents { get; set; } = System.Array.Empty<string>();
         public int? Training { get; set; }
         public string Id { get; set; } = "";
@@ -104,10 +113,16 @@ namespace WarringStates.CampaignCore
 
     public sealed class AcademyConfig
     {
+        internal AcademyConfig For(StartingTalent youth){
+            var copy=(AcademyConfig)MemberwiseClone();
+            copy.Name=youth.Name;copy.Stars=youth.Stars;
+            copy.Potential=Potential/Stars*youth.Stars;
+            copy.PupilSkill=youth.Skill;
+            return copy;
+        }
         public string Name { get; set; } = "";
         public bool StartsAtCourt { get; set; }
-        public int StartingStars { get; set; }
-        public int PotentialStars { get; set; }
+        public int Stars { get; set; }
         public decimal TaxWeight { get; set; }
         public decimal LevyWeight { get; set; }
         public int HireCost { get; set; }

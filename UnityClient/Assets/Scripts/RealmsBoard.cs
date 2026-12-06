@@ -190,7 +190,7 @@ public sealed partial class CampaignBoard
             int people=holdings.Sum(h=>h.People)+forces.Sum(a=>a.Soldiers)+n.Prisoners+n.Dispersed+world.Injuries.Where(i=>world.Armies[i.Army].Nation==owner).Sum(i=>i.Count);
             Label($"{StateName(owner)} · {(n.Tier==NationTier.Major?"大国":"小国")} · {status} /   {holdings.Length} 城\n本城守军 {stationed:N0} · 人口 {people:N0}\n估计兵力 {forces.Sum(a=>a.Soldiers):N0} · {forces.Length} 军",1023,284,355,99,21,Ink,true);
             Label((n.Grain>=cfg.Rules.GrainReserve?"粮储充盈":"粮草紧张")+"   ·   "+(n.Silver>=cfg.Rules.SilverReserve?"库银充足":"军费吃紧"),1023,386,355,41,20,Teal,true);
-            Label(string.Join("\n",start.Talents),1023,432,355,90,19,Ink);
+            Label(string.Join("\n",start.Roster.Take(2).Select(p=>p.Name+" · "+p.Stars+"星 · "+(p.Id=="Commander"?"统军":"治政"))),1023,432,355,90,19,Ink);
         }
         string move=force.To!=""?$"前往{force.To} · 余 {force.Remaining} 旬":force.At==id?"已驻本城":turns==0?"无可通行的进军路线":$"{turns} 旬  ·  {force.At} → "+string.Join(" → ",route);
         Label(move,1023,528,358,43,19,Ink,true);

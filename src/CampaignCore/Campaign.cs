@@ -25,6 +25,9 @@ namespace WarringStates.CampaignCore
         public long Population => Cities.Values.Sum(c => (long)c.People) + Armies.Values.Sum(a => (long)a.Soldiers)
             + Injuries.Sum(i => (long)i.Count) + Nations.Values.Sum(n => (long)n.Prisoners + n.Dispersed);
 
+        public AcademyConfig Academy {get;}
+        private readonly Dictionary<(string nation,string id),StartingTalent> staff = new Dictionary<(string,string),StartingTalent>();
+        public int OfficerSkill(string nation,string id)=>staff.TryGetValue((nation,id),out var p)?p.Skill:config.Officers[id];
         public string PlayerNation {get;}
         public Campaign(CampaignConfig config, int seed,string playerNation="Han")
         {
@@ -32,7 +35,9 @@ namespace WarringStates.CampaignCore
             if(!config.Nations.Any(n=>n.Id==playerNation))throw new ArgumentException("Unknown player nation");
             PlayerNation=playerNation;
             config.Construction.Validate();
-            YouthHired=config.Academy.StartsAtCourt;
+            var youth=config.Nations.First(n=>n.Id==playerNation).Roster.FirstOrDefault(p=>p.Id=="Premier");
+            Academy=youth==null?config.Academy:config.Academy.For(youth);
+            YouthHired=Academy.StartsAtCourt;
             this.seed = seed;
             if (R.PeaceCooldownTurns < 36 || R.PeaceCooldownTurns > 72 || R.PeaceCooldownTurns <= R.TruceTurns || R.PacifyMonths < 3 || R.PacifyMonths > 6 || R.RoadTurns < 1 ||
                 R.HeavyShare + R.DeadShare + R.PrisonerShare + R.DisperseShare > 1 ||
@@ -43,6 +48,11 @@ namespace WarringStates.CampaignCore
                 Nations.Add(n.Id, new Nation { Id = n.Id, Tier=n.Tier, CapitalCityId=string.IsNullOrEmpty(n.CapitalCityId)?n.Base:n.CapitalCityId, Silver = n.Silver, Grain = n.Grain, Stability = n.Stability });
                 AddArmy(n.Id, "1", n.Front, n.First);
                 if(n.Second>0) AddArmy(n.Id, "2", n.Base, n.Second);
+                foreach(var person in n.Roster){
+                    staff.Add((n.Id,person.Id),person);
+                    if(person.StartingPost!="")Nations[n.Id].Posts.Add(person.StartingPost,person.Id);
+                    if(person.Id=="Commander")Armies[n.Id+"1"].Commander=person.Name;
+                }
                 if(n.Training.HasValue) foreach(var army in Armies.Values.Where(a=>a.Nation==n.Id)) army.Training=n.Training.Value;
             }
             foreach (var c in config.Cities)
@@ -86,7 +96,7 @@ namespace WarringStates.CampaignCore
         public bool Vacate(string nation, string post) => Nations[nation].Posts.Remove(post);
 
         private decimal Bonus(Nation n, string post) => n.Posts.TryGetValue(post, out var person)
-            ? R.OfficeBonus * config.Officers[person] / 100 * (post == person ? 1m : 0.5m) : 0;
+            ? R.OfficeBonus * OfficerSkill(n.Id,person) / 100 * (post == person ? 1m : 0.5m) : 0;
 
         public bool SelectPolicy(string nation, string policy)
         {

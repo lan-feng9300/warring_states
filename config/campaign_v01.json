@@ -219,8 +219,7 @@
     "monthlySkill": 0.45,
     "annualDecline": 1.2,
     "name": "韩昭",
-    "potentialStars": 7,
-    "startingStars": 6,
+    "stars": 7,
     "startsAtCourt": true,
     "taxWeight": 0.55,
     "levyWeight": 0.7
