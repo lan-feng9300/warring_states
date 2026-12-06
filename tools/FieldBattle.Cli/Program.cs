@@ -7,9 +7,12 @@ using WarringStates.BattleCore;
 using WarringStates.BattleCore.FieldBattle;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+if (args.FirstOrDefault() == "--campaign-preview")
+    return CampaignFieldPreview.Run(args);
 if (args.Length > 1 || (args.Length == 1 && !uint.TryParse(args[0], out _)))
 {
     Console.Error.WriteLine("Usage: FieldBattle.Cli [unsigned-seed]");
+    Console.Error.WriteLine(CampaignFieldPreview.Usage);
     return 2;
 }
 uint seed = args.Length == 0 ? 1011u : uint.Parse(args[0]);

@@ -7,7 +7,9 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/BattleCore/BattleCore.csproj" />
+    <ProjectReference Include="../../src/CampaignCore/CampaignCore.csproj" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
     <None Include="../../config/balance_battle_v01.json" Link="balance_battle_v01.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../config/campaign_v01.json;../../config/realms29.json;../../config/fixtures_b01_b06.json" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
