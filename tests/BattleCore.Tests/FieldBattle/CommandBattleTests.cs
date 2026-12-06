@@ -1,0 +1,218 @@
+using Newtonsoft.Json;
+using NUnit.Framework;
+using WarringStates.BattleCore.FieldBattle;
+
+namespace WarringStates.BattleCore.Tests.FieldBattle;
+
+public class CommandBattleTests
+{
+    private FieldRules rules = null!;
+    [SetUp]
+    public void Load() => rules=JsonConvert.DeserializeObject<FieldRules>(File.ReadAllText(
+        Path.Combine(AppContext.BaseDirectory,"config","balance_battle_v01.json")))!;
+
+    private static SquadFixture Unit(string id,UnitType type,int col=2,int row=3,int n=1000) => new()
+    {Id=id,Unit=type,Column=col,Row=row,Soldiers=n,Formation=90,Energy=90,Training=80,Morale=90};
+
+    private BattleInputSnapshot Match(SquadFixture[] han,SquadFixture[] wei) => new()
+    {
+        CommandBattle=true,BattleId="command-test",RulesVersion=rules.Version,Seed=501,
+        Player=new ArmyInput{CommanderId="A",Shape=ArmyFormation.Arrowhead,Stance=Stance.Assault,Squads=han},
+        Enemy=new ArmyInput{CommanderId="B",Shape=ArmyFormation.Arrowhead,Stance=Stance.Assault,Squads=wei}
+    };
+
+    [Test]
+    public void MusterEnforcesWholeArmyAndSharedTroopStock()
+    {
+        var a=Unit("a",UnitType.Spear,n:650);var b=Unit("b",UnitType.Spear,3,n:351);
+        var input=Match(new[]{a,b},new[]{Unit("e",UnitType.Archer)});
+        input.Player.Stock=new MusterStock{Available=new[]{1000,1000,1000,1000},Limit=1500};
+        Assert.Throws<ArgumentException>(()=>new FieldBattleSimulation(rules,input));
+        b.Soldiers=350;
+        Assert.DoesNotThrow(()=>new FieldBattleSimulation(rules,input));
+        input.Player.Stock.Limit=999;
+        Assert.Throws<ArgumentException>(()=>new FieldBattleSimulation(rules,input));
+        input.Player.Stock.Limit=1500;
+        input.Player.Shape=ArmyFormation.None;
+        Assert.Throws<ArgumentException>(()=>new FieldBattleSimulation(rules,input));
+        input.Player.Shape=ArmyFormation.Ring;b.FacingOctant=8;
+        Assert.Throws<ArgumentException>(()=>new FieldBattleSimulation(rules,input));
+    }
+
+    private int OpeningLoss(ArmyFormation attack,ArmyFormation defense,int col,int face=0)
+    {
+        rules.Units[(int)UnitType.Archer].Range=100;
+        var s=Unit("archer",UnitType.Archer,col,n:100000);
+        var f=Unit("spear",UnitType.Spear,col,n:100000);f.FacingOctant=face;
+        var input=Match(new[]{s},new[]{f});input.Player.Shape=attack;input.Enemy.Shape=defense;
+        input.Player.Stance=input.Enemy.Stance=Stance.Steady;
+        var sim=new FieldBattleSimulation(rules,input);sim.Advance(Array.Empty<BattleCommand>());
+        return f.Soldiers-sim.Squads[1].Soldiers;
+    }
+    [Test]
+    public void FormationModifiersAffectTheActualDamageLedger()
+    {
+        int neutral=OpeningLoss(ArmyFormation.Ring,ArmyFormation.Arrowhead,2);
+        void Ratio(int loss,decimal expected)=>Assert.That(loss,Is.EqualTo(neutral*expected).Within(2));
+        Ratio(OpeningLoss(ArmyFormation.Arrowhead,ArmyFormation.Arrowhead,2),1.20m);
+        Ratio(OpeningLoss(ArmyFormation.CraneWing,ArmyFormation.Arrowhead,0),1.15m);
+        Ratio(OpeningLoss(ArmyFormation.CraneWing,ArmyFormation.Arrowhead,2),1m);
+        Ratio(OpeningLoss(ArmyFormation.Ring,ArmyFormation.CraneWing,2),1m/.80m);
+        Ratio(OpeningLoss(ArmyFormation.Ring,ArmyFormation.Ring,2),1m/1.20m);
+        Ratio(OpeningLoss(ArmyFormation.Ring,ArmyFormation.Arrowhead,2,4),1.35m);
+    }
+
+    [Test]
+    public void ArcherPresentationEventUsesActualReachAcrossFormationFronts()
+    {
+        var input=Match(new[]{Unit("archer",UnitType.Archer)},new[]{Unit("defender",UnitType.Shield)});
+        input.Player.Stance=input.Enemy.Stance=Stance.Steady;
+        // Centers are 36 units apart, but the edges are 32.8 units apart.
+        rules.Units[(int)UnitType.Archer].Range=33;
+        var shot=new FieldBattleSimulation(rules,input).Advance(Array.Empty<BattleCommand>()).Events.Single(e=>e.Type=="ArrowVolley");
+        Assert.That((shot.SourceSquadId,shot.TargetSquadId),Is.EqualTo(("archer","defender")));
+        rules.Units[(int)UnitType.Archer].Range=32;
+        var miss=new FieldBattleSimulation(rules,input).Advance(Array.Empty<BattleCommand>());
+        Assert.That(miss.Events.Any(e=>e.Type=="ArrowVolley"),Is.False);
+    }
+
+    [TestCase(10)]
+    [TestCase(2000)]
+    public void MixedArrowHitsAttributeOnlySettledLosses(int defenders)
+    {
+        rules.Units[(int)UnitType.Archer].Range=100;
+        var input=Match(new[]{Unit("left",UnitType.Archer,1,n:3000),Unit("right",UnitType.Archer,3,n:3000)},
+            new[]{Unit("target",UnitType.Shield,n:defenders)});
+        input.Player.Stance=input.Enemy.Stance=Stance.Steady;
+        var sim=new FieldBattleSimulation(rules,input);
+        sim.Advance(Array.Empty<BattleCommand>());
+        Assert.That(sim.LastImpacts.Select(h=>h.Source),Is.EquivalentTo(new[]{"left","right"}));
+        Assert.That(sim.LastImpacts.All(h=>h.Kind==ImpactKind.Arrow && h.Target=="target" && h.Lost>0),Is.True);
+        Assert.That(sim.LastImpacts.Sum(h=>h.Lost),Is.EqualTo(defenders-sim.Squads.Last().Soldiers));
+        if(defenders==10)Assert.That(sim.LastImpacts.Sum(h=>h.Lost),Is.EqualTo(10));
+    }
+
+    [TestCase(UnitType.Archer,"CavalryContact")]
+    [TestCase(UnitType.Spear,"ChargeBlocked")]
+    public void DirectedCavalryChargeAcceleratesAndResolvesContact(UnitType defender,string expected)
+    {
+        var input=Match(new[]{Unit("horse",UnitType.Cavalry)},new[]{Unit("foe",defender)});
+        input.Player.Stance=input.Enemy.Stance=Stance.Steady;
+        var sim=new FieldBattleSimulation(rules,input);
+        var order=new BattleCommand{Id="charge",Tick=1,Side=BattleSide.Player,Type=CommandType.Charge,SquadId="horse",TargetSquadId="foe"};
+        sim.Advance(new[]{order});
+        var horse=sim.Squads[0];decimal start=horse.Y;
+        var events=new List<BattleEvent>(sim.Advance(Array.Empty<BattleCommand>()).Events);
+        Assert.That(horse.DirectedCharge,Is.True);
+        Assert.That(horse.Y-start,Is.GreaterThan(rules.Units[(int)UnitType.Cavalry].Speed));
+        for(int i=0;i<rules.Command.LocalDuration-1;i++)events.AddRange(sim.Advance(Array.Empty<BattleCommand>()).Events);
+        Assert.That(events.Count(e=>e.Type==expected),Is.EqualTo(1));
+        if(defender==UnitType.Spear)Assert.That(events.Any(e=>e.Type=="CavalryContact"),Is.False);
+        Assert.That(horse.DirectedCharge,Is.False);
+    }
+
+    [Test]
+    public void OrderedWoodlandSortieGetsExactlyTwoBoostedMovementTicks()
+    {
+        var input=Match(new[]{Unit("horse",UnitType.Cavalry)},new[]{Unit("foe",UnitType.Shield)});
+        input.Player.Stance=input.Enemy.Stance=Stance.Steady;
+        input.Woodland=new[]{new CoverPatch{Left=8,Right=12,Near=13,Far=16,SpeedFactor=.65m,AmbushTicks=8}};
+        var sim=new FieldBattleSimulation(rules,input);var rider=sim.Squads[0];
+        Assert.That(rider.Concealed,Is.True);
+        sim.Advance(new[]{new BattleCommand{Id="sortie",Tick=1,Side=BattleSide.Player,Type=CommandType.Charge,SquadId="horse",TargetSquadId="foe"}});
+        var sprint=rules.Units[(int)UnitType.Cavalry].Speed*rules.Tactics.CavalrySprint;
+        for(int i=0;i<3;i++){
+            var previous=rider.Y;var step=sim.Advance(Array.Empty<BattleCommand>());
+            Assert.That(step.Events.Count(e=>e.Type=="ForestSortie"),Is.EqualTo(i==0?1:0));
+            Assert.That(rider.ForestSortie,Is.EqualTo(i<2));
+            Assert.That(rider.Y-previous,Is.EqualTo(sprint*(i<2?rules.Tactics.AmbushSpeed:1)*(i==0?.65m:1)));
+            Assert.That(rider.Concealed,Is.False);
+        }
+    }
+
+    [Test]
+    public void RingSlowsActualAdvance()
+    {
+        decimal Move(ArmyFormation shape){
+            var input=Match(new[]{Unit("a",UnitType.Shield)},new[]{Unit("b",UnitType.Shield)});
+            input.Player.Shape=shape;var sim=new FieldBattleSimulation(rules,input);
+            decimal start=sim.Squads[0].Y;sim.Advance(Array.Empty<BattleCommand>());return sim.Squads[0].Y-start;
+        }
+        Assert.That(Move(ArmyFormation.Ring),Is.EqualTo(Move(ArmyFormation.Arrowhead)*.6m));
+    }
+
+    [Test]
+    public void FastColumnsCannotPassThroughEachOtherAndPushDependsOnStrength()
+    {
+        rules.Units[(int)UnitType.Shield].Speed=12;rules.Combat.DamageRate=0;
+        var input=Match(new[]{Unit("a",UnitType.Shield,n:2400)},new[]{Unit("b",UnitType.Shield,n:600)});
+        var sim=new FieldBattleSimulation(rules,input);
+        decimal? contact=null;decimal last=0;
+        for(int i=0;i<12;i++){
+            sim.Advance(Array.Empty<BattleCommand>());var a=sim.Squads[0];var b=sim.Squads[1];
+            Assert.That(b.Y-a.Y,Is.GreaterThanOrEqualTo(2*rules.Tactics.HalfDepth));
+            if(b.Y-a.Y==2*rules.Tactics.HalfDepth){contact??=b.Y;last=b.Y;}
+        }
+        Assert.That(contact,Is.Not.Null);Assert.That(last,Is.GreaterThan(contact!.Value));
+    }
+
+    [Test]
+    public void BatteryImpactUsesFixedFlightDelayAndRestoresMidFlight()
+    {
+        var input=Match(new[]{Unit("crew",UnitType.Shield,2,0)},new[]{Unit("f",UnitType.Shield)});
+        input.Player.BatteryCrewId="crew";input.Enemy.Stance=Stance.Steady;rules.Combat.DamageRate=0;
+        var sim=new FieldBattleSimulation(rules,input);
+        var launch=sim.Advance(Array.Empty<BattleCommand>());
+        Assert.That(launch.Events.Any(e=>e.Type=="StoneLaunch"),Is.True);
+        var replay=FieldBattleSimulation.Restore(rules,input,sim.Save());
+        while(sim.Tick<launch.Tick+rules.Tactics.StoneFlight){
+            Assert.That(sim.Squads[1].Soldiers,Is.EqualTo(1000));
+            var r=sim.Advance(Array.Empty<BattleCommand>());replay.Advance(Array.Empty<BattleCommand>());
+            if(sim.Tick==3)Assert.That(r.Events.Any(e=>e.Type=="StoneImpact"),Is.True);
+        }
+        var hit=sim.LastImpacts.Single();
+        Assert.That((hit.Kind,hit.Target,hit.Source,hit.Lost),Is.EqualTo((ImpactKind.Stone,"f","crew",1000-sim.Squads[1].Soldiers)));
+        Assert.That(replay.LastImpacts.Single(),Is.EqualTo(hit));
+        Assert.That(sim.Squads[1].Soldiers,Is.LessThan(1000));
+        Assert.That(replay.Squads[1].Soldiers,Is.EqualTo(sim.Squads[1].Soldiers));
+    }
+
+    [Test]
+    public void FullBattleMaintainsFootprintsConservesTroopsAndReplaysLiveOrders()
+    {
+        var input=Match(new[]{Unit("hs",UnitType.Shield,1),Unit("hc",UnitType.Cavalry,3),Unit("ha",UnitType.Archer,2,0)},
+            new[]{Unit("ws",UnitType.Spear,1),Unit("wc",UnitType.Cavalry,3),Unit("wa",UnitType.Archer,2,0)});
+        input.Player.BatteryCrewId="ha";input.Enemy.BatteryCrewId="wa";
+        input.Player.Shape=ArmyFormation.CraneWing;input.Enemy.Controller=AiTemplate.CentralBreakthrough;
+        var sim=new FieldBattleSimulation(rules,input);
+        var order=new BattleCommand{Id="player-6",Tick=6,Type=CommandType.Charge,Side=BattleSide.Player,SquadId="hc",TargetSquadId="wa"};
+        while(!sim.Complete){
+            var step=sim.Advance(sim.Tick==5?new[]{order}:Array.Empty<BattleCommand>());
+            if(step.Outcome.HasValue)continue;
+            var ranks=sim.Squads.Where(s=>s.Active).ToArray();
+            for(int i=0;i<ranks.Length;i++)for(int j=i+1;j<ranks.Length;j++){
+                var a=ranks[i];var b=ranks[j];
+                Assert.That(Math.Abs(a.X-b.X)>=2*rules.Tactics.HalfWidth-0.0000001m ||
+                    Math.Abs(a.Y-b.Y)>=2*rules.Tactics.HalfDepth-0.0000001m,Is.True,$"Tick {sim.Tick}: {a.Id}, {b.Id}");
+            }
+        }
+        var final=sim.Report();
+        foreach(var army in final.Armies)foreach(var s in army.Squads)
+            Assert.That(s.Returned+s.LightWounded+s.HeavyWounded+s.Dead+s.Escaped+s.Captured,Is.EqualTo(s.Initial));
+        input.Commands=new[]{order};
+        Assert.That(JsonConvert.SerializeObject(FieldBattleSimulation.Delegate(rules,input)),Is.EqualTo(JsonConvert.SerializeObject(final)));
+    }
+
+    [Test]
+    public void AnUncrewedImpactPointCanBeEvaded()
+    {
+        var input=Match(new[]{Unit("crew",UnitType.Shield,2,0)},new[]{Unit("runner",UnitType.Cavalry)});
+        input.Player.BatteryCrewId="crew";rules.Combat.DamageRate=0;
+        rules.Tactics.StoneRadius=1;rules.Units[(int)UnitType.Cavalry].Speed=3;
+        var sim=new FieldBattleSimulation(rules,input);
+        var events=new List<BattleEvent>();for(int i=0;i<3;i++)events.AddRange(sim.Advance(Array.Empty<BattleCommand>()).Events);
+        Assert.That(sim.LastImpacts,Is.Empty);
+        Assert.That(events.Any(e=>e.Type=="StoneImpact"),Is.True);
+        Assert.That(sim.Squads[1].Soldiers,Is.EqualTo(1000));
+    }
+}

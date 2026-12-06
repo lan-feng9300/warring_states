@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/BattleCore/BattleCore.csproj" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <None Include="../../config/balance_battle_v01.json" Link="balance_battle_v01.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -57,6 +57,7 @@ namespace WarringStates.BattleCore
         public decimal? Morale { get; set; }
         public decimal Energy { get; set; }
         public decimal Formation { get; set; }
+        public int FacingOctant { get; set; }
         public int Column { get; set; }
         public int Row { get; set; }
         public SquadRole Role { get; set; }

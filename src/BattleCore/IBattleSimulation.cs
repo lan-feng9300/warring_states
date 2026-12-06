@@ -16,7 +16,8 @@ namespace WarringStates.BattleCore
         Rally,
         Breakthrough,
         Feint,
-        EndPursuit
+        EndPursuit,
+        EnterWoodland
     }
     public enum BattleOutcome { PlayerVictory, EnemyVictory, Draw }
 
