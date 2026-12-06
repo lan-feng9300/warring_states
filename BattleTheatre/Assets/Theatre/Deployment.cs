@@ -55,11 +55,20 @@ namespace Hexi
             shapeNote=Label(head,"",612,12,405,60,20,gold);
             startStatus=Label(head,"",1015,10,194,72,19,cream,false,TextAnchor.MiddleCenter);
             Button(head,"鸣鼓开战",1218,21,190,50,Begin,true);
-            BuildIntelPanel(p);
-            var board=Panel("编制与库存",p,1004,495,404,248,ink);
-            Label(board,"韩军兵籍",20,12,200,42,25,cream,true);stockText=Label(board,"",20,57,365,117,19,cream);
-            Button(board,"减编",20,183,100,42,()=>ResizeCard(-1));Button(board,"增编",129,183,100,42,()=>ResizeCard(1));
-            Button(board,"投入后备",237,183,146,42,()=>SendBack());
+            var board=Panel("编制与库存",p,1004,112,404,274,ink);
+            var jade=C("a6d4c7");
+            Panel("卷边",board,0,0,404,3,jade);
+            Label(board,"我方 · 韩军兵籍",18,8,368,40,25,cream,true);
+            for(int i=0;i<IntelNames.Length;i++){
+                int x=12+i*76;
+                Label(board,IntelNames[i],x,52,74,27,18,cream,false,TextAnchor.MiddleCenter);
+                ownNumbers[i]=Label(board,"",x,79,74,33,21,jade,false,TextAnchor.MiddleCenter);
+            }
+            Panel("分隔",board,18,118,368,1,C("586052"));
+            stockText=Label(board,"",20,123,365,88,19,cream);
+            Button(board,"减编",20,218,100,42,()=>ResizeCard(-1));Button(board,"增编",129,218,100,42,()=>ResizeCard(1));
+            Button(board,"投入后备",237,218,146,42,()=>SendBack());
+            BuildIntelPanel(p,false);
             var tray=Panel("编队牌",p,0,755,1440,145,ink);
             deployMessage=Label(tray,"拖动兵牌至阵位，拖动金色箭头设置朝向。",25,5,667,37,17,gold);
             selectedDoctrine=Label(tray,"",676,5,734,37,19,cream,false,TextAnchor.MiddleRight);
@@ -184,8 +193,7 @@ namespace Hexi
             input.CommandBattle=true;sim=new FieldBattleSimulation(rules,input);
             foreach(var id in bands.Keys.Where(id=>sim.Squads.All(s=>s.Id!=id)).ToArray()){bands[id].Root.SetActive(false);bands.Remove(id);}
             BindSimulation();
-            intelPanel.SetParent(hud.transform,false);
-            intelPanel.anchoredPosition=new Vector2(1004,-90);
+            BuildIntelPanel((RectTransform)hud.transform,true);
             Button(intelPanel,"收起",305,10,80,37,ToggleIntel);
             deploymentPanel.gameObject.SetActive(false);preparing=false;return true;
         }

@@ -26,27 +26,28 @@ namespace Hexi
         int[] ScoutedCounts()=>MusterCounts(input.Enemy.Squads,input.Enemy.BatteryCrewId,AmbushKnown?null:(string)data["HiddenId"]);
         static string Share(int count,int total)=>total==0?"—":(100m*count/total).ToString("0.#")+"%";
 
-        void BuildIntelPanel(RectTransform parent){
-            var p=intelPanel=Panel("两军兵势",parent,1004,112,404,375,C("28332e"));
+        void BuildIntelPanel(RectTransform parent,bool live){
+            var p=intelPanel=Panel("敌军兵势",parent,1004,live?90:394,404,live?375:349,C("28332e"));
             var paper=C("f5e4c2");var gold=C("e3bd7d");var muted=C("c7c9b6");
             Panel("卷边",p,0,0,404,3,C("b09060"));
             intelTitle=Label(p,"",16,8,372,40,25,paper,true);
             intelTotals=Label(p,"",16,50,376,33,21,gold);
             Panel("分隔",p,16,89,372,1,C("586052"));
             Label(p,"兵种",16,93,86,29,17,muted);
-            Label(p,"魏军",113,93,80,29,17,muted,false,TextAnchor.MiddleRight);
-            Label(p,"敌占比",200,93,82,29,17,muted,false,TextAnchor.MiddleRight);
-            Label(p,"韩军",291,93,92,29,17,muted,false,TextAnchor.MiddleRight);
+            int numberX=live?113:155;int shareX=live?200:295;
+            Label(p,live?"魏军":"人数",numberX,93,80,29,17,muted,false,TextAnchor.MiddleRight);
+            Label(p,"敌占比",shareX,93,82,29,17,muted,false,TextAnchor.MiddleRight);
+            if(live)Label(p,"韩军",291,93,92,29,17,muted,false,TextAnchor.MiddleRight);
             for(int i=0;i<IntelNames.Length;i++){
                 int y=122+i*29;
                 shareBars[i]=Panel("占比",p,16,y+25,0,2,C("b57857"));
                 Label(p,IntelNames[i],16,y,90,27,19,paper);
-                enemyNumbers[i]=Label(p,"",110,y,83,27,20,paper,false,TextAnchor.MiddleRight);
-                enemyShares[i]=Label(p,"",199,y,83,27,18,gold,false,TextAnchor.MiddleRight);
-                ownNumbers[i]=Label(p,"",289,y,94,27,20,C("a6d4c7"),false,TextAnchor.MiddleRight);
+                enemyNumbers[i]=Label(p,"",numberX-3,y,83,27,20,paper,false,TextAnchor.MiddleRight);
+                enemyShares[i]=Label(p,"",shareX-1,y,83,27,18,gold,false,TextAnchor.MiddleRight);
+                if(live)ownNumbers[i]=Label(p,"",289,y,94,27,20,C("a6d4c7"),false,TextAnchor.MiddleRight);
             }
             Panel("分隔",p,16,273,372,1,C("586052"));
-            intelAdvice=Label(p,"",16,280,376,87,19,paper);
+            intelAdvice=Label(p,"",16,280,376,live?87:64,19,paper);
         }
 
         string Doctrine(int unit){
@@ -61,8 +62,8 @@ namespace Hexi
         }
         void RefreshIntel(int[] enemy,int[] own,bool live){
             int total=enemy.Sum();
-            intelTitle.text=live?"敌军战况 · 在场可见":AmbushKnown?"两军兵势 · 已核实":"两军兵势 · 已探明";
-            intelTotals.text=$"魏 {total:N0} 人　／　韩 {own.Sum():N0} 人";
+            intelTitle.text=live?"敌军战况 · 在场可见":AmbushKnown?"敌方 · 魏军（已核实）":"敌方 · 魏军（已探明）";
+            intelTotals.text=live?$"魏 {total:N0} 人　／　韩 {own.Sum():N0} 人":$"敌军兵力　{total:N0} 人";
             for(int i=0;i<enemy.Length;i++){
                 enemyNumbers[i].text=enemy[i].ToString("N0");ownNumbers[i].text=own[i].ToString("N0");
                 enemyShares[i].text=Share(enemy[i],total);

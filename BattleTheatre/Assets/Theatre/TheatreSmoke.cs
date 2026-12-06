@@ -78,6 +78,7 @@ namespace Hexi
             Press(briefPanel.transform,"更换军师");Check(!scouted && !ambush.text.Contains("一千"),"concealed reserve");
             Press(briefPanel.transform,"更换军师");yield return Capture("01-敌情简报");shotBrief=true;
             Press(briefPanel.transform,"点兵布阵   →");yield return new WaitForEndOfFrame();
+            Check(ownNumbers.All(n=>n.transform.position.y>intelTitle.transform.position.y),"player roster above enemy briefing");
             Check(intelTotals.text.Contains("10,000") && enemyNumbers[2].text=="3,900" && enemyShares[2].text=="39%" &&
                 enemyNumbers[3].text=="4,000" && enemyNumbers[4].text=="100" && ownNumbers[1].text=="2,550","scouted comparison counts artillery separately");
             Press(deploymentPanel,"方圆阵");Check(chosenShape==ArmyFormation.Ring,"change preset");
