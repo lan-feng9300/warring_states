@@ -41,6 +41,8 @@ namespace WarringStates.BattleCore.FieldBattle
                 throw new ArgumentException("Squad IDs must be unique within battle.");
             if (input.Commands.Any(c => c.Tick < 1)) throw new ArgumentException("Command tick must be positive.");
             schedule = input.Commands.Select(CopyCommand).ToLookup(c => c.Tick);
+            cover = input.Woodland.Select(p => p.Freeze(rules.Deployment)).ToArray();
+            foreach (var s in squads) RefreshCover(s);
             Squads = Array.AsReadOnly(squads);
         }
 

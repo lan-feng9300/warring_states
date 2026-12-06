@@ -1,0 +1,7 @@
+{
+ "Strategy":86,"RevealAt":80,"Formation":"锋矢阵","Personality":"莽撞","Seed":1011,"ArcherRange":38,
+ "Woodland":[{"Left":0,"Right":6,"Near":21,"Far":29,"SpeedFactor":0.65,"AmbushTicks":8}],
+ "Han":[["Spear",0,3,900],["Shield",1,3,850],["Shield",3,3,850],["Shield",5,3,850],["Archer",2,1,850],["Archer",4,1,850],["Cavalry",0,0,850]],
+ "Wei":[["Cavalry",1,3,1500],["Cavalry",4,3,1500],["Archer",0,1,2000],["Archer",5,1,2000],["Shield",3,2,2000],["Cavalry",2,0,1000]],
+ "HiddenId":"W5"
+}

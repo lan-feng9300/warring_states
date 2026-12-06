@@ -1,0 +1,94 @@
+using System;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+using WarringStates.BattleCore;
+using WarringStates.BattleCore.FieldBattle;
+
+namespace Hexi
+{
+    public sealed partial class Theatre
+    {
+        RectTransform canvas;GameObject briefPanel,hud,focus;Text briefCount,composition,scout,ambush,briefDetail,clock,hanCount,weiCount,lastEvent,focusText,pauseText,zoomText,speedText;
+        readonly Text[] notices=new Text[8];Material spot;
+        static Color C(string s)=>Cutout.Ink(s);
+        RectTransform Place(string name,Transform parent,float x,float y,float w,float h){
+            var g=new GameObject(name,typeof(RectTransform));var r=(RectTransform)g.transform;r.SetParent(parent,false);
+            r.anchorMin=r.anchorMax=r.pivot=new Vector2(0,1);r.anchoredPosition=new Vector2(x,-y);r.sizeDelta=new Vector2(w,h);return r;
+        }
+        RectTransform Panel(string n,Transform p,float x,float y,float w,float h,Color c){
+            var r=Place(n,p,x,y,w,h);var im=r.gameObject.AddComponent<Image>();im.color=c;im.raycastTarget=false;return r;
+        }
+        Text Label(Transform p,string txt,float x,float y,float w,float h,int sz,Color c,bool title=false,TextAnchor align=TextAnchor.MiddleLeft){
+            var r=Place(txt,p,x,y,w,h);var t=r.gameObject.AddComponent<Text>();t.font=title?serif:font;t.fontSize=sz;t.color=c;
+            t.text=txt;t.alignment=align;t.raycastTarget=false;t.horizontalOverflow=HorizontalWrapMode.Wrap;t.verticalOverflow=VerticalWrapMode.Truncate;return t;
+        }
+        Text Button(Transform p,string txt,float x,float y,float w,float h,Action click,bool primary=false){
+            var r=Panel(txt,p,x,y,w,h,C(primary?"9a4532":"3b443c"));var im=r.GetComponent<Image>();im.raycastTarget=true;
+            var b=r.gameObject.AddComponent<Button>();b.targetGraphic=im;b.onClick.AddListener(()=>click());return Label(r,txt,0,0,w,h,18,C("f6e2ba"),false,TextAnchor.MiddleCenter);
+        }
+        void CreateUI(){
+            var c=new GameObject("临阵军幕",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler),typeof(GraphicRaycaster));canvas=c.GetComponent<RectTransform>();
+            c.GetComponent<Canvas>().renderMode=RenderMode.ScreenSpaceOverlay;var sc=c.GetComponent<CanvasScaler>();sc.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;sc.referenceResolution=new Vector2(1440,900);sc.matchWidthOrHeight=Screen.width/(float)Screen.height<1.6f?0:1;
+            new GameObject("战场输入",typeof(EventSystem),typeof(StandaloneInputModule));
+            var ink=C("252d29");var gold=C("d9b175");var paper=C("f3e4bf");var muted=C("c4c5aa");
+            var h=Place("临战",canvas,0,0,1440,900);hud=h.gameObject;
+            var top=Panel("战况",h,0,0,1440,78,ink);
+            Panel("朱印",top,25,17,42,43,C("a44834"));Label(top,"韓",25,14,42,46,28,paper,true,TextAnchor.MiddleCenter);
+            Label(top,"河西秋原",83,8,240,57,37,paper,true);Label(top,"野 战",255,26,95,31,17,gold);
+            clock=Label(top,"",568,13,304,49,25,paper,false,TextAnchor.MiddleCenter);
+            Label(top,"魏",1348,16,55,43,29,C("df8c68"),true,TextAnchor.MiddleCenter);
+            weiCount=Label(top,"",1130,17,210,42,21,paper,false,TextAnchor.MiddleRight);
+            Panel("细金边",top,0,76,1440,2,C("b49767"));
+            var bottom=Panel("军令台",h,0,818,1440,82,ink);
+            h.anchorMin=Vector2.zero;h.anchorMax=Vector2.one;h.offsetMin=h.offsetMax=Vector2.zero;
+            bottom.anchorMin=bottom.anchorMax=new Vector2(0,0);bottom.anchoredPosition=new Vector2(0,82);
+            void Across(RectTransform r){r.anchorMax=new Vector2(1,r.anchorMax.y);r.sizeDelta=new Vector2(0,r.sizeDelta.y);}
+            Across(top);Across(bottom);
+            hanCount=Label(bottom,"",30,9,225,53,24,paper,true);lastEvent=Label(bottom,"盾列迎敌　·　弓手候令",257,11,456,50,20,gold);
+            pauseText=Button(bottom,"暂停",754,19,103,44,TogglePause);speedText=Button(bottom,"1×",869,19,80,44,()=>speed=speed==1?2:speed==2?.5f:1);
+            zoomText=Button(bottom,"近观",961,19,98,44,()=>closeView=!closeView);
+            Button(bottom,"伏骑号令",1071,19,139,44,()=>Maneuver());Button(bottom,"重开军议",1222,19,182,44,()=>UnityEngine.SceneManagement.SceneManager.LoadScene(0));
+            focus=Panel("战术聚光",h,0,0,1440,900,Color.white).gameObject;var fogRect=(RectTransform)focus.transform;fogRect.anchorMin=Vector2.zero;fogRect.anchorMax=Vector2.one;fogRect.offsetMin=fogRect.offsetMax=Vector2.zero;
+            spot=new Material(Resources.Load<Shader>("BattleFocus"));focus.GetComponent<Image>().material=spot;
+            focusText=Label(focus.transform,"",0,580,1440,112,67,gold,true,TextAnchor.MiddleCenter);focusText.fontStyle=FontStyle.Bold;
+            var stroke=focusText.gameObject.AddComponent<Shadow>();stroke.effectColor=C("552c21");stroke.effectDistance=new Vector2(2,-3);
+            for(int i=0;i<notices.Length;i++)notices[i]=Label(h,"",0,0,95,38,23,C("8e2b22"),false,TextAnchor.MiddleCenter);
+            var b=Panel("战前简报",canvas,54,70,481,721,ink);briefPanel=b.gameObject;
+            Panel("卷边",b,0,0,481,5,C("ba915b"));
+            Label(b,"斥 候 急 报",31,22,275,37,18,gold);Panel("魏军军印",b,385,26,60,60,C("984633"));Label(b,"魏",385,24,60,63,36,paper,true,TextAnchor.MiddleCenter);
+            Label(b,"河西秋原",28,68,392,86,56,paper,true);Label(b,"韩军六千迎击魏军骑阵",32,150,419,40,22,muted);
+            Panel("分隔",b,32,206,414,1,C("66715d"));Label(b,"敌军兵势",32,221,414,42,25,paper,true);
+            briefCount=Label(b,"",32,267,424,36,19,muted);composition=Label(b,"",32,310,425,84,25,gold);
+            briefDetail=Label(b,"",32,404,421,44,24,paper,true);
+            scout=Label(b,"",32,476,414,35,18,muted);ambush=Label(b,"",32,517,414,70,22,paper);
+            Button(b,"更换军师",32,628,154,55,()=>{scouted=!scouted;Brief();});Button(b,"传令开战   →",200,628,245,55,Begin,true);
+        }
+        void Brief(){
+            hud.SetActive(false);briefPanel.SetActive(true);
+            int wisdom=scouted?(int)data["Strategy"]:52;bool reveal=wisdom>=(int)data["RevealAt"];
+            var known=input.Enemy.Squads.Where(s=>reveal||s.Id!=(string)data["HiddenId"]).ToArray();int total=known.Sum(s=>s.Soldiers);
+            briefCount.text=(reveal?"核实兵力　":"已探明兵力　")+total.ToString("N0")+" 人";
+            string[] type={"枪","盾","弓","骑"};composition.text=string.Join("　",known.GroupBy(s=>s.Unit).OrderByDescending(g=>g.Key)
+                .Select(g=>type[(int)g.Key]+" "+(100m*g.Sum(s=>s.Soldiers)/total).ToString("0")+"%"));
+            briefDetail.text="阵法   "+data["Formation"]+"       主将   "+data["Personality"];
+            scout.text="随军军师　·　谋略 "+wisdom;
+            ambush.text=reveal?"已识破伏兵：后阵尚有一千魏骑待命。":"斥候未探明魏军后阵。";
+        }
+        void UpdateHud(){
+            if(!started)return;
+            clock.text=$"{sim.Tick/60:00} : {sim.Tick%60:00}    "+(sim.Complete?"终局":paused?"暂停":"交战");
+            int Total(BattleSide side)=>sim.Squads.Where(s=>s.Side==side&&!s.Routed&&s.Flight==FlightFate.None).Sum(s=>s.Soldiers);
+            hanCount.text="韩　"+Total(BattleSide.Player).ToString("N0");weiCount.text=Total(BattleSide.Enemy).ToString("N0")+"　人";
+            speedText.text=speed+"×";pauseText.text=paused?"继续":"暂停";zoomText.text=closeView?"全阵":"近观";
+            float rem=focusUntil-visualTime;focus.SetActive(rem>0);
+            if(rem>0){var vp=eye.WorldToViewportPoint(focusPoint);spot.SetVector("_Center",new Vector4(vp.x,vp.y,0,0));spot.SetFloat("_Strength",.66f*Mathf.Clamp01(rem*4));
+                focusText.text=caption+"！";focusText.color=Color.Lerp(C("c96b4e"),C("ffdc80"),Mathf.Clamp01(rem*2));}
+            damage.RemoveAll(d=>d.until<=visualTime);
+            for(int i=0;i<notices.Length;i++){int idx=damage.Count-1-i;var n=notices[i];n.gameObject.SetActive(idx>=0);if(idx<0)continue;
+                var item=damage[idx];var pt=eye.WorldToViewportPoint(item.position+Vector2.up*(2.3f+1-(item.until-visualTime)));
+                n.rectTransform.anchoredPosition=new Vector2(pt.x*canvas.rect.width-45,-(1-pt.y)*canvas.rect.height);n.text=item.message;}
+        }
+    }
+}

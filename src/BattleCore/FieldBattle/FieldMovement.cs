@@ -17,7 +17,7 @@ namespace WarringStates.BattleCore.FieldBattle
                 s.Target = null;
                 if (s.Flight != FlightFate.None || s.Soldiers == 0) continue;
                 var a = Army(s.Side);
-                var speed = rules.Units[(int)s.Unit].Speed;
+                var speed = rules.Units[(int)s.Unit].Speed * (TerrainAt(s)?.SpeedFactor ?? 1);
                 if (a.Stance == Stance.Withdraw || s.Routed)
                 {
                     next[i] = Towards(s, s.X, Home(s), rules.End.EscapeSpeed);
@@ -25,7 +25,7 @@ namespace WarringStates.BattleCore.FieldBattle
                 }
                 if (s.Reserve) continue;
                 var local = Tick >= s.LocalFrom && Tick < s.LocalUntil ? s.Local : null;
-                var enemies = Enemy(s.Side).Squads.Where(f => f.Active);
+                var enemies = Enemy(s.Side).Squads.Where(f => f.Active && !f.Concealed);
                 var marked = enemies.FirstOrDefault(f => f.Id == s.OrderedTarget);
                 if (local == CommandType.Charge && s.OrderedTarget != null && marked == null)
                 {
@@ -39,7 +39,15 @@ namespace WarringStates.BattleCore.FieldBattle
                     enemies = enemies.Where(f => Lane(f.X) == (int)s.OrderedZone.Value);
                 s.Target = (local == CommandType.Charge ? marked : null) ?? enemies.OrderBy(f => Distance(s, f)).FirstOrDefault();
                 if (s.Target != previous) s.RunUp = 0;
-                if (s.FallingBack)
+                if (s.CoverObjective != null)
+                {
+                    var patch = s.CoverObjective;
+                    next[i] = Towards(s,(patch.Left+patch.Right)/2,(patch.Near+patch.Far)/2,speed);
+                    s.Target = null;
+                }
+                else if (s.Concealed && local == CommandType.Charge && s.Target != null)
+                    next[i] = Towards(s,s.Target.X,s.Target.Y,speed);
+                else if (s.FallingBack)
                     next[i] = Towards(s, s.X, Home(s), speed);
                 else if (s.AwaitingArrival)
                 {
@@ -69,6 +77,7 @@ namespace WarringStates.BattleCore.FieldBattle
                     s.RunUp++;
                 else if (s.Target == null || !s.Moved || s.FallingBack || s.Holding) s.RunUp = 0;
             }
+            foreach (var s in squads) RefreshCover(s);
             foreach (var s in squads.Where(s => s.Active && s.AwaitingArrival))
             {
                 var near = Army(s.Side).Squads.Where(f => f != s && f.Active && Distance(s, f) <= rules.Deployment.SupportRadius).ToArray();

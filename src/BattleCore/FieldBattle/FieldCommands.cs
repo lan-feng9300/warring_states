@@ -39,7 +39,7 @@ namespace WarringStates.BattleCore.FieldBattle
                 return null;
             }
             var s = a.Squads.FirstOrDefault(u => u.Id == c.SquadId);
-            var target = Enemy(a.Side).Squads.FirstOrDefault(u => u.Id == c.TargetSquadId && u.Active);
+            var target = Enemy(a.Side).Squads.FirstOrDefault(u => u.Id == c.TargetSquadId && u.Active && !u.Concealed);
             if (c.TargetSquadId != null && target == null) return "目标无效";
             if (c.TargetZone.HasValue && !Enum.IsDefined(typeof(BattleZone), c.TargetZone.Value)) return "战区无效";
             if (c.Type == CommandType.DeployReserve)
@@ -49,12 +49,23 @@ namespace WarringStates.BattleCore.FieldBattle
                 s.AwaitingArrival = true;
                 return null;
             }
+            if (c.Type == CommandType.EnterWoodland)
+            {
+                if (s == null || !s.Active || s.Unit != UnitType.Cavalry || cover.Length == 0) return "无可用伏骑或林地";
+                if (Tick < a.NextLocal) return "局部令冷却";
+                s.CoverObjective = cover.OrderBy(patch => Math.Abs(s.X-(patch.Left+patch.Right)/2) +
+                    Math.Abs(s.Y-(patch.Near+patch.Far)/2)).First();
+                s.Local = null;
+                a.NextLocal = Tick + p.LocalCooldown;
+                return null;
+            }
             if (c.Type == CommandType.Hold || c.Type == CommandType.Charge || c.Type == CommandType.FallBack)
             {
                 if (s == null || !s.Active) return "编队不可用";
                 if (c.TargetOfficerId != null || ((target != null || c.TargetZone.HasValue) && c.Type != CommandType.Charge) ||
                     (c.Type == CommandType.Charge && (target != null) == c.TargetZone.HasValue)) return "目标无效";
                 if (Tick < a.NextLocal) return "局部令冷却";
+                s.CoverObjective = null;
                 s.Local = c.Type;
                 s.LocalCommandId = c.Id;
                 s.LocalFrom = Tick + 1;
@@ -92,7 +103,7 @@ namespace WarringStates.BattleCore.FieldBattle
         {
             if (!a.Controller.HasValue || a.Stance == Stance.Withdraw) return;
             var ours = a.Squads.Where(s => s.Active).ToArray();
-            var foes = Enemy(a.Side).Squads.Where(s => s.Active).ToArray();
+            var foes = Enemy(a.Side).Squads.Where(s => s.Active && !s.Concealed).ToArray();
             if (ours.Length == 0)
             {
                 var waiting = a.Squads.FirstOrDefault(s => s.Reserve && !s.Routed);

@@ -49,6 +49,43 @@ public sealed class FieldBattleTests
         rules.Deployment.Depth = 10;
     }
 
+    [Test]
+    public void WoodlandSlowsCavalryAndHidesItFromOrdersAndNpcTargeting()
+    {
+        var input = Input(new[] { Squad("c", UnitType.Cavalry) }, new[] { Squad("e", UnitType.Spear) });
+        input.Enemy.Controller = AiTemplate.CentralBreakthrough;
+        input.Woodland = new[] { new CoverPatch { Left=0, Right=24, Near=0, Far=27, SpeedFactor=.5m, AmbushTicks=6 } };
+        var sim = new FieldBattleSimulation(rules, input);
+        var rider = sim.Squads[0];
+        var initialY = rider.Y;
+        var issued = Order(1, CommandType.Charge, "e", "c");
+        issued.Side = BattleSide.Enemy;
+        var first = sim.Advance(new[] { issued });
+        Assert.That(first.Events.Single(e => e.Type == "Rejected").Reason, Is.EqualTo("目标无效"));
+        Assert.That(rider.Y - initialY, Is.EqualTo(rules.Units[(int)UnitType.Cavalry].Speed * .5m));
+        for (int i=0; i<4; i++) sim.Advance(Array.Empty<BattleCommand>());
+        Assert.That(rider.Concealed, Is.True);
+        Assert.That(sim.Squads[1].TargetId, Is.Null);
+        Assert.That(sim.LocalReadyAt(BattleSide.Enemy), Is.Zero);
+    }
+
+    [Test]
+    public void CavalryLeavingWoodlandHitsExposedSideOnceEvenWithLowEnergy()
+    {
+        SmallField();
+        var rider = Squad("r", UnitType.Cavalry, 0);
+        rider.Energy = 0;
+        var enemy = Squad("e", UnitType.Archer, 5);
+        var input = Input(new[]{rider}, new[]{enemy});
+        input.Enemy.Stance = Stance.Steady;
+        input.Woodland = new[]{new CoverPatch{Left=0,Right=1,Near=0,Far=6,SpeedFactor=.8m,AmbushTicks=8}};
+        var sim = new FieldBattleSimulation(rules,input);
+        Assert.That(sim.Squads[0].Concealed, Is.True);
+        var ambush = Run(sim).Where(e=>e.Type=="Cavalry" && e.Reason=="林地伏骑侧后突袭").ToArray();
+        Assert.That(ambush.Length, Is.EqualTo(1));
+        Assert.That(ambush[0].TargetSquadId, Is.EqualTo("e"));
+    }
+
     [TestCase(0u)]
     [TestCase(1u)]
     [TestCase(4294967295u)]

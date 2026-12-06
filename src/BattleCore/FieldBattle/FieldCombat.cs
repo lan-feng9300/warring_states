@@ -49,7 +49,7 @@ namespace WarringStates.BattleCore.FieldBattle
                     s.Prepared = !s.Moved && s.Formation >= rule.MinFormation ? s.Prepared + 1 : 0;
                     f = Enemy(s.Side).Squads.FirstOrDefault(c => Charging(c) && c.Target == s && Braced(s, c)) ?? f;
                 }
-                if (f == null || !f.Active || !InRange(s, f) || s.FallingBack || Army(s.Side).Stance == Stance.Withdraw)
+                if (f == null || !f.Active || f.Concealed || s.Concealed || !InRange(s, f) || s.FallingBack || Army(s.Side).Stance == Stance.Withdraw)
                 {
                     if (s.Unit != UnitType.Spear || !s.Holding) s.Prepared = 0;
                     continue;
@@ -132,7 +132,15 @@ namespace WarringStates.BattleCore.FieldBattle
                     cause = "助跑侧击受牵制或破损编队";
                     break;
             }
-            if (window && (s.Unit == UnitType.Cavalry || s.Prepared >= rule.Prepare) &&
+            bool ambush = s.Unit == UnitType.Cavalry && s.AmbushUntil >= Tick && !Front(f, s) && Melee(s, f);
+            if (ambush)
+            {
+                h.Cause = "林地伏骑侧后突袭";
+                h.Morale = rule.Morale;
+                h.Formation = rule.Formation;
+                s.AmbushUntil = -1;
+            }
+            else if (window && (s.Unit == UnitType.Cavalry || s.Prepared >= rule.Prepare) &&
                 Tick >= s.NextHighlight && s.Formation >= rule.MinFormation && s.Energy >= Math.Max(rule.Cost, rule.MinEnergy))
             {
                 h.Cause = cause;
