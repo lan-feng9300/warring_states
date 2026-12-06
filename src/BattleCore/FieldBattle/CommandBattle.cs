@@ -26,10 +26,11 @@ namespace WarringStates.BattleCore.FieldBattle
     {
         public decimal ArrowAttack, ArrowExposedLoss, WingAttack, CenterDefense, RingDefense, RingSpeed;
         public decimal HalfWidth, HalfDepth, PushPerTick, StoneRange, StoneRadius, StoneDamage;
+        public decimal CavalrySprint = 1;
         public int StoneReload, StoneFlight, HeavyLoss;
         public void Validate(DeploymentRules grid)
         {
-            if (ArrowAttack<=0 || ArrowExposedLoss<1 || WingAttack<=0 || CenterDefense<=0 ||
+            if (CavalrySprint<1 || ArrowAttack<=0 || ArrowExposedLoss<1 || WingAttack<=0 || CenterDefense<=0 ||
                 RingDefense<=0 || RingSpeed<=0 || HalfWidth<=0 || HalfDepth<=0 || PushPerTick<=0 ||
                 HalfWidth*2>grid.Cell || HalfDepth*2>grid.Cell || StoneRange<=0 || StoneRadius<=0 ||
                 StoneDamage<=0 || StoneReload<1 || StoneFlight<1 || HeavyLoss<1)

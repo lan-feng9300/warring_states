@@ -108,7 +108,8 @@ namespace Hexi
                 if(feedback?.Type=="Accepted"){
                     if(pending.Type==CommandType.EnterWoodland)sentToWood=true;
                     if(pending.Type==CommandType.Charge && bands.TryGetValue(pending.SquadId,out var actor) && actor.Squad.Unit==UnitType.Cavalry)sentToWood=false;
-                    lastEvent.text="军令已受理";
+                    lastEvent.text=pending.Type==CommandType.Charge && pending.SquadId!=null && bands[pending.SquadId].Squad.Unit==UnitType.Cavalry
+                        ?$"{pending.SquadId} 骑队领命 → {pending.TargetSquadId}":"军令已受理";
                 }else if(feedback!=null)lastEvent.text=feedback.Reason;
                 pending=null;
             }
@@ -142,6 +143,14 @@ namespace Hexi
                     shake=.22f;volley.Clash(ground);
                     Record("砲石落阵",$"{SideName(b.Squad.Side)}军投石车砲石落地，尘环震开。",b.Destination,ground);
                 }
+                if(e.Type=="CavalryContact" && bands.TryGetValue(e.TargetSquadId,out var struck)){
+                    volley.Clash(struck.Destination);shake=.19f;
+                    Record("骑兵冲阵",$"{SideName(b.Squad.Side)}军骑队 {b.Squad.Id} 冲击{UnitName(struck.Squad)}。",b.Destination,struck.Destination);
+                    if(b.Squad.Side==BattleSide.Player){caption="骑兵冲阵";focusPoint=struck.Destination;focusUntil=visualTime+.9f;lastEvent.text=$"{b.Squad.Id} 冲入 {struck.Squad.Id} 阵前";}
+                }
+                if(e.Type=="ChargeBlocked" && bands.TryGetValue(e.TargetSquadId,out var stopped) && stopped.Squad.Side==BattleSide.Player){
+                    caption="冲锋受阻";focusPoint=b.Destination;focusUntil=visualTime+1;lastEvent.text=$"{stopped.Squad.Id} 被正面枪阵截住";
+                }
                 if(e.Type=="ChargeBlocked")Record("拒马拦截",$"{SideName(b.Squad.Side)}军枪列迎住正面骑阵。",b.Destination,b.Destination);
                 string title=e.Type switch{"Archer"=>"万箭齐发","Spear"=>"拒马反击","Cavalry"=>"侧后破阵","Shield"=>"重步压阵",_=>null};
                 if(e.Type=="ChargeBlocked"||e.Type=="Spear")b.Brace();if(title==null)continue;
@@ -166,7 +175,7 @@ namespace Hexi
                 band.TakeLoss(hit,origin,fallen);impacts.RemoveAt(i);
                 NotifyLoss(hit,band.Position);
             }
-            volley.Animate(dt);
+            volley.Animate(dt,bands,visualTime);
         }
         void Update(){
             if(sim==null)return;

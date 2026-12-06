@@ -13,6 +13,7 @@ namespace WarringStates.BattleCore.FieldBattle
                 var s = squads[i];
                 var previous = s.Target;
                 next[i] = (s.X, s.Y);
+                s.DirectedCharge = false;
                 s.Moved = false;
                 s.Target = null;
                 if (s.Flight != FlightFate.None || s.Soldiers == 0) continue;
@@ -33,6 +34,8 @@ namespace WarringStates.BattleCore.FieldBattle
                     local = null;
                     s.LocalUntil = Tick;
                 }
+                s.DirectedCharge = commandBattle && s.Unit==UnitType.Cavalry && local==CommandType.Charge && marked!=null && !s.AwaitingArrival;
+                if(s.DirectedCharge) speed*=rules.Tactics.CavalrySprint;
                 s.Holding = local == CommandType.Hold || (local == null && a.Stance == Stance.Steady);
                 s.FallingBack = local == CommandType.FallBack;
                 s.Flanking = s.Unit == UnitType.Cavalry && a.Stance == Stance.Flank && !s.Holding && !s.FallingBack;
@@ -66,6 +69,8 @@ namespace WarringStates.BattleCore.FieldBattle
                 else if (local == CommandType.Charge && s.OrderedZone.HasValue)
                     next[i] = Towards(s, GateX((int)s.OrderedZone.Value), rules.Deployment.Depth / 2, speed);
             }
+            // Contact pressure can displace a stationary rank; only a voluntary step breaks its brace.
+            for(int i=0;i<squads.Length;i++)squads[i].IntendedMove=next[i].x!=squads[i].X || next[i].y!=squads[i].Y;
             if(commandBattle) ResolveContact(next);
             for (int i = 0; i < squads.Length; i++)
             {
@@ -81,6 +86,12 @@ namespace WarringStates.BattleCore.FieldBattle
                 else if (s.Target == null || !s.Moved || s.FallingBack || s.Holding) s.RunUp = 0;
             }
             foreach (var s in squads) RefreshCover(s);
+            // A front rank in physical contact can intercept a charge aimed at the rear.
+            foreach (var s in squads.Where(s=>s.DirectedCharge && s.Target!=null && !Melee(s,s.Target))){
+                var screen=Enemy(s.Side).Squads.Where(f=>f.Active && !f.Concealed && Reach(s,f)==0)
+                    .OrderBy(f=>Distance(s,f)).FirstOrDefault();
+                if(screen!=null)s.Target=screen;
+            }
             foreach (var s in squads.Where(s => s.Active && s.AwaitingArrival))
             {
                 var near = Army(s.Side).Squads.Where(f => f != s && f.Active && Distance(s, f) <= rules.Deployment.SupportRadius).ToArray();
@@ -98,6 +109,23 @@ namespace WarringStates.BattleCore.FieldBattle
         private (decimal x, decimal y) Approach(FieldSquad s, FieldSquad foe, decimal speed)
         {
             var range = rules.Units[(int)s.Unit].Range;
+            if(s.DirectedCharge && !s.Flanking){
+                var direct=Towards(s,foe.X,foe.Y,speed);
+                int forward=Math.Sign(foe.Y-s.Y);
+                var p=rules.Tactics;
+                decimal clearance=2*p.HalfWidth;
+                foreach(var ally in Army(s.Side).Squads.Where(a=>a!=s && a.Active)
+                    .OrderBy(a=>Distance(s,a))){
+                    decimal ahead=(ally.Y-s.Y)*forward;
+                    if(forward==0 || ahead<=-2*p.HalfDepth || ahead>speed+2*p.HalfDepth ||
+                        Math.Abs(ally.X-s.X)>clearance+speed ||
+                        Math.Min(s.X,direct.x)>=ally.X+clearance || Math.Max(s.X,direct.x)<=ally.X-clearance)continue;
+                    decimal left=ally.X-clearance,right=ally.X+clearance;
+                    decimal lane=right>Width-p.HalfWidth || (left>=p.HalfWidth && Math.Abs(left-s.X)<Math.Abs(right-s.X))?left:right;
+                    if(Math.Abs(ally.X-s.X)>=clearance)return Towards(s,s.X,foe.Y,speed);
+                    return Towards(s,lane,s.Y,speed);
+                }
+            }
             if (s.Flanking)
             {
                 if (s.FlankTarget != foe)

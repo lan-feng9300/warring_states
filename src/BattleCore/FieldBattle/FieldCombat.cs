@@ -21,7 +21,7 @@ namespace WarringStates.BattleCore.FieldBattle
             Math.Max(0,Math.Abs(s.X-f.X)-2*rules.Tactics.HalfWidth)+Math.Max(0,Math.Abs(s.Y-f.Y)-2*rules.Tactics.HalfDepth) : Distance(s,f);
         private bool InRange(FieldSquad s, FieldSquad f) => Reach(s, f) <= rules.Units[(int)s.Unit].Range;
         private bool Melee(FieldSquad s, FieldSquad f) => Reach(s, f) <= rules.Deployment.MeleeRange;
-        private bool Braced(FieldSquad s, FieldSquad f) => s.Unit == UnitType.Spear && s.Holding && !s.Moved &&
+        private bool Braced(FieldSquad s, FieldSquad f) => s.Bracing &&
             s.Formation >= rules.Highlights[(int)UnitType.Spear].MinFormation && Front(s, f);
         private bool Charging(FieldSquad s) => s.Unit == UnitType.Cavalry && s.Active && !s.FallingBack &&
             s.Target != null && Melee(s, s.Target) && s.RunUp >= rules.Highlights[(int)UnitType.Cavalry].Prepare;
@@ -52,7 +52,7 @@ namespace WarringStates.BattleCore.FieldBattle
                 var f = s.Target;
                 if (s.Unit == UnitType.Spear && s.Holding)
                 {
-                    s.Prepared = !s.Moved && s.Formation >= rule.MinFormation ? s.Prepared + 1 : 0;
+                    s.Prepared = !s.IntendedMove && s.Formation >= rule.MinFormation ? s.Prepared + 1 : 0;
                     f = Enemy(s.Side).Squads.FirstOrDefault(c => Charging(c) && c.Target == s && Braced(s, c)) ?? f;
                 }
                 if (f == null || !f.Active || f.Concealed || s.Concealed || !InRange(s, f) || s.FallingBack || Army(s.Side).Stance == Stance.Withdraw)
@@ -126,6 +126,8 @@ namespace WarringStates.BattleCore.FieldBattle
             if (s.Unit == UnitType.Archer) multiplier *= Melee(s, f) ? p.ArcherMelee : covered ? p.ShieldBlock : 1;
             if(commandBattle) multiplier*=FormationFactor(s,f);
             if (charge) multiplier *= blocked ? p.BracedMultiplier : p.ChargeMultiplier;
+            if(commandBattle && charge && !blocked) Log("CavalryContact",s,f,"骑队助跑接敌");
+            if(s.DirectedCharge && Melee(s,f))s.LocalUntil=Tick+1;
             if (blocked) Log("ChargeBlocked", f, s, "正面拒马取消冲锋爆发");
             var h = new Hit { Source = s, Target = f, OriginX = s.X, OriginY = s.Y,
                 Kind = s.Unit == UnitType.Archer && !Melee(s,f) ? ImpactKind.Arrow : ImpactKind.Melee, Damage = s.Soldiers * p.DamageRate * troop.Attack /

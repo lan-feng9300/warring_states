@@ -92,14 +92,22 @@ namespace Hexi
             Check(draft.Sum(s=>s.Soldiers)==stock.Limit,"muster limit");
             yield return null;yield return Capture("04-战前布阵");
             Press(deploymentPanel,"鸣鼓开战");Check(started,"start from valid plan");yield return new WaitForEndOfFrame();
-            Press(hud.transform,"敌情");yield return new WaitForEndOfFrame();
+            yield return Capture("11-开战敌军战况");
             Check(intelTitle.text.Contains("在场可见") && intelPanel.gameObject.activeInHierarchy &&
                 enemyNumbers.Sum(n=>int.Parse(n.text,System.Globalization.NumberStyles.AllowThousands))==VisibleEnemy().Sum(s=>s.Soldiers),"live visible force matches targetable squads");
-            Press(hud.transform,"敌情");
-            Press(hud.transform,"打开军令");yield return new WaitForEndOfFrame();Press(orderPanel,"坚守");
-            bool siege=false,arrowLoss=false,stoneLoss=false;speed=2;
+            Press(intelPanel,"收起");Check(!intelPanel.gameObject.activeSelf,"collapse intelligence");
+            Press(hud.transform,"敌军战况");Check(intelPanel.gameObject.activeInHierarchy,"reopen intelligence");
+            Press(hud.transform,"敌军战况");
+            Press(hud.transform,"打开军令");yield return new WaitForEndOfFrame();yield return Capture("12-骑兵军令");
+            Press(orderPanel,"骑兵冲锋");
+            Check(pending!=null && pending.Type==WarringStates.BattleCore.CommandType.Charge && bands[pending.SquadId].Squad.Unit==WarringStates.BattleCore.UnitType.Cavalry &&
+                bands[pending.TargetSquadId].Squad.Unit==WarringStates.BattleCore.UnitType.Archer,"dispatch a cavalry charge from infantry selection");
+            bool siege=false,arrowLoss=false,stoneLoss=false,chargeShot=false;speed=2;
             while(!sim.Complete){
                 yield return null;
+                if(!chargeShot && bands.Values.Any(b=>b.Squad.Side==WarringStates.BattleCore.BattleSide.Player && b.Squad.DirectedCharge && b.Squad.Y>23 && b.LastDust>visualTime-.09f) && slice>.45f){
+                    yield return Capture("13-骑队冲锋");chargeShot=true;
+                }
                 if(!siege && volley.StoneVisible && visualTime>.6f){yield return Capture("05-投石车");siege=true;}
                 if(!shotFight && volley.Airborne>=30){yield return Capture("02-盾墙箭雨与骑阵");shotFight=true;}
                 if(!shotHighlight && focusUntil-visualTime>.35f){yield return Capture("03-高光");shotHighlight=true;}
@@ -109,10 +117,11 @@ namespace Hexi
                 if(!stoneLoss && fallen.HasStone && damage.Any(n=>n.Kind==ImpactKind.Stone)){
                     yield return Capture("09-砲击伤亡");stoneLoss=true;
                 }
-                if(shotFight&&shotHighlight&&siege&&arrowLoss&&stoneLoss)speed=16;
+                if(chargeShot&&shotFight&&shotHighlight&&siege&&arrowLoss&&stoneLoss)speed=16;
             }
             Check(arrowLoss && stoneLoss,"both weapons produced visible casualties");
-            Check(orders.Count==1,"record manual order");
+            Check(film.Any(m=>m.Title=="骑兵冲阵" && m.Comment.Contains("H6")),"player cavalry reached contact");
+            Check(chargeShot && orders.Count==1,"visible gallop and recorded cavalry order");
             yield return Capture("06-战后军报");
             Check(film.Count>0 && featured.Length>0,"record highlights");
             var outcome=JsonConvert.SerializeObject(finished.Report());

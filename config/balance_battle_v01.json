@@ -3,7 +3,7 @@
   "tickSeconds": 1,
   "tactics": {
     "arrowAttack": 1.20, "arrowExposedLoss": 1.35, "wingAttack": 1.15,
-    "centerDefense": 0.80, "ringDefense": 1.20, "ringSpeed": 0.60,
+    "centerDefense": 0.80, "ringDefense": 1.20, "ringSpeed": 0.60, "cavalrySprint": 4,
     "halfWidth": 1.9, "halfDepth": 1.6, "pushPerTick": 0.40,
     "stoneRange": 55, "stoneRadius": 4, "stoneDamage": 38,
     "stoneReload": 14, "stoneFlight": 2, "heavyLoss": 24

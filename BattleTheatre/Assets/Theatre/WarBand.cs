@@ -124,7 +124,9 @@ namespace Hexi
             bool show=soldiers>0 && Squad.Flight==FlightFate.None && !Squad.Reserve;
             Root.SetActive(show);if(!show)return;
             Position=Vector2.Lerp(From,Destination,t);Root.transform.position=Position;
-            bool march=battle && Squad.Moving;clock+=dt*(horse?11:7);brace=Mathf.Max(0,brace-dt);
+            bool march=battle && Squad.Moving;bool sprint=march && Squad.DirectedCharge;
+            Vector2 heading=(Destination-From).normalized;
+            clock+=dt*(sprint?19:horse?11:7);brace=Mathf.Max(0,brace-dt);
             float alpha=Squad.Concealed?.38f:Squad.Routed?.65f:1;
             int active=ModelCount(soldiers);
             for(int i=0;i<bodies.Length;i++){
@@ -132,13 +134,14 @@ namespace Hexi
                 float phase=clock+i%5*.41f;int frame=march && Mathf.Sin(phase)>0?1:0;
                 if(Squad.Unit==UnitType.Spear && (Squad.Bracing||brace>0))frame=2;
                 stagger[i]=Mathf.Max(0,stagger[i]-dt);float flinch=Mathf.Sin(Mathf.PI*stagger[i]/.48f);
-                r.transform.localRotation=Quaternion.Euler(0,0,dir*flinch*25);
+                r.transform.localRotation=Quaternion.Euler(0,0,dir*flinch*25+(sprint?-heading.x*12:0));
                 r.transform.localScale=new Vector3(1,1-.32f*flinch,1)*(horse?.91f:.83f);
-                r.sprite=poses[frame];float step=march?Mathf.Sin(phase)*(horse?.10f:.042f):0;
+                r.sprite=poses[frame];float step=march?Mathf.Sin(phase)*(sprint?.23f:horse?.10f:.042f):0;
                 var station=(Vector2)(Quaternion.Euler(0,0,facing*45)*stations[i]);
+                if(sprint)station+=heading*.42f*Vector2.Dot(station,heading);
                 r.transform.localPosition=station+new Vector2(step*dir*.4f,Mathf.Abs(step));
                 feet[i].transform.localPosition=station+new Vector2(-.22f,-.02f);
-                r.flipX=red ^ (facing>=3 && facing<=5);
+                r.flipX=sprint && Mathf.Abs(heading.x)>.15f?heading.x<0:red ^ (facing>=3 && facing<=5);
                 float tint=.84f+.16f*((i*17)%11)/10;r.color=new Color(tint,tint,tint,alpha);
                 r.sortingOrder=1000-Mathf.RoundToInt((Position.y+station.y)*70);
             }
@@ -152,9 +155,9 @@ namespace Hexi
             if(dust!=null && Time.unscaledDeltaTime>0){var main=dust.main;main.simulationSpeed=Mathf.Max(.01f,dt/Time.unscaledDeltaTime);}
             if(horse && march && dt>0){dustTime+=dt;
                 while(dustTime>=.045f){dustTime-=.045f;
-                    for(int k=0;k<7;k++){var p=new ParticleSystem.EmitParams();
-                        p.position=Position+new Vector2(-dir*Random.Range(1.0f,3.5f),Random.Range(-1.35f,1.3f));
-                        p.velocity=new Vector2(-dir*Random.Range(1.65f,3.9f),Random.Range(.24f,.95f));p.startSize=Random.Range(.8f,1.8f);
+                    for(int k=0;k<(sprint?12:6);k++){var p=new ParticleSystem.EmitParams();
+                        p.position=Position-heading*Random.Range(.9f,sprint?4.4f:2.6f)+Vector2.Perpendicular(heading)*Random.Range(-1.05f,1.05f);
+                        p.velocity=-heading*Random.Range(1.65f,sprint?5.5f:3.2f)+Vector2.up*Random.Range(.24f,.95f);p.startSize=Random.Range(.8f,1.8f);
                         p.startColor=new Color(.97f,.945f,.87f,Random.Range(.26f,.58f));dust.Emit(p,1);}
                     LastDust=visualTime;
                 }

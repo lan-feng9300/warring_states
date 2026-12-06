@@ -96,13 +96,14 @@ namespace WarringStates.BattleCore.FieldBattle
         public FlightFate Flight { get; internal set; }
         public bool Active => Soldiers > 0 && !Reserve && !Routed && Flight == FlightFate.None;
         public bool Concealed { get; internal set; }
-        public bool Bracing => Active && Holding && !Moved && Unit == UnitType.Spear;
+        public bool Bracing => Active && Holding && !IntendedMove && Unit == UnitType.Spear;
+        public bool DirectedCharge { get; internal set; }
         public bool Moving => Active && Moved;
         public string? TargetId => Target?.Id;
         internal CoverPatch? CoverObjective;
         internal int AmbushUntil = -1, CoverWindow;
         internal int Direction => Side == BattleSide.Player ? 1 : -1;
-        internal bool AwaitingArrival, Holding, FallingBack, Moved, Flanking;
+        internal bool IntendedMove, AwaitingArrival, Holding, FallingBack, Moved, Flanking;
         internal int LocalFrom, LocalUntil, Prepared, RunUp, NextHighlight, Controlled, TrappedDead;
         internal string LocalCommandId = "", BuffCommandId = "";
         internal int BuffUntil;

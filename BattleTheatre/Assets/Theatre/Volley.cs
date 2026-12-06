@@ -67,7 +67,23 @@ namespace Hexi
         void Tri(Vector2 a,Vector2 b,Vector2 c,Color32 tint){
             int i=vertices.Count;vertices.Add(a);vertices.Add(b);vertices.Add(c);colors.Add(tint);colors.Add(tint);colors.Add(tint);tris.Add(i);tris.Add(i+1);tris.Add(i+2);
         }
-        public void Animate(float dt){
+        void ChargeRoute(Vector2 from,Vector2 to,float time){
+            var axis=to-from;float length=axis.magnitude;
+            if(length<1)return;
+            var forward=axis/length;var side=Vector2.Perpendicular(forward);
+            var gold=new Color32(255,226,142,230);var edge=new Color32(100,61,31,210);
+            for(float d=1.2f+Mathf.Repeat(time*3,1.7f);d<length-.6f;d+=1.7f){
+                var tip=from+forward*d;var back=tip-forward*.65f;
+                Tri(tip+forward*.08f,back+side*.30f,back-side*.30f,edge);
+                Tri(tip,back+side*.20f,back-side*.20f,gold);
+            }
+            for(int j=0;j<32;j+=2){
+                var a=Circle(j,32);var b=Circle(j+1,32);a.y*=.48f;b.y*=.48f;
+                Tri(to+a*1.9f,to+b*1.9f,to+b*2.1f,gold);
+                Tri(to+a*1.9f,to+b*2.1f,to+a*2.1f,gold);
+            }
+        }
+        public void Animate(float dt,Dictionary<string,WarBand> bands,float time){
             Airborne=0;vertices.Clear();colors.Clear();tris.Clear();var dark=new Color32(34,35,30,255);
             for(int i=arrows.Count-1;i>=0;i--){
                 var a=arrows[i];a.Age+=dt;if(a.Age>=a.Duration){arrows.RemoveAt(i);continue;}arrows[i]=a;if(a.Age<0)continue;
@@ -86,6 +102,11 @@ namespace Hexi
                 var s=sparks[i];s.Age+=dt;if(s.Age>=.32f){sparks.RemoveAt(i);continue;}sparks[i]=s;
                 var p=s.Origin+s.Velocity*s.Age;var n=Vector2.Perpendicular(s.Velocity).normalized*.037f;
                 Tri(p+n,p+s.Velocity*.12f,p-n,new Color32(255,249,220,255));
+            }
+            foreach(var band in bands.Values){
+                var s=band.Squad;
+                if(s.Side==WarringStates.BattleCore.BattleSide.Player && s.Active && s.DirectedCharge &&
+                    s.TargetId!=null && bands.TryGetValue(s.TargetId,out var target))ChargeRoute(band.Position,target.Position,time);
             }
             SiegeEffects(dt);
             mesh.Clear();mesh.SetVertices(vertices);mesh.SetColors(colors);mesh.SetTriangles(tris,0);mesh.RecalculateBounds();

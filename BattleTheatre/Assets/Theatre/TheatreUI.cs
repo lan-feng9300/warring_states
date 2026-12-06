@@ -40,7 +40,7 @@ namespace Hexi
             Label(top,"河西秋原",83,8,240,57,37,paper,true);Label(top,"野 战",255,26,95,31,17,gold);
             clock=Label(top,"",568,13,304,49,25,paper,false,TextAnchor.MiddleCenter);
             Label(top,"魏",1348,16,55,43,29,C("df8c68"),true,TextAnchor.MiddleCenter);
-            Button(top,"敌情",973,18,110,43,ToggleIntel);
+            Button(top,"敌军战况",939,14,165,50,ToggleIntel,true);
             weiCount=Label(top,"",1130,17,210,42,21,paper,false,TextAnchor.MiddleRight);
             Panel("细金边",top,0,76,1440,2,C("b49767"));
             var bottom=Panel("军令台",h,0,818,1440,82,ink);

@@ -184,7 +184,9 @@ namespace Hexi
             input.CommandBattle=true;sim=new FieldBattleSimulation(rules,input);
             foreach(var id in bands.Keys.Where(id=>sim.Squads.All(s=>s.Id!=id)).ToArray()){bands[id].Root.SetActive(false);bands.Remove(id);}
             BindSimulation();
-            intelPanel.SetParent(hud.transform,false);intelPanel.gameObject.SetActive(false);
+            intelPanel.SetParent(hud.transform,false);
+            intelPanel.anchoredPosition=new Vector2(1004,-90);
+            Button(intelPanel,"收起",305,10,80,37,ToggleIntel);
             deploymentPanel.gameObject.SetActive(false);preparing=false;return true;
         }
         void BindSimulation(){

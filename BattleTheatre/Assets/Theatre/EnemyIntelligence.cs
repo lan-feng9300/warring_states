@@ -61,7 +61,7 @@ namespace Hexi
         }
         void RefreshIntel(int[] enemy,int[] own,bool live){
             int total=enemy.Sum();
-            intelTitle.text=live?"两军兵势 · 在场可见":AmbushKnown?"两军兵势 · 已核实":"两军兵势 · 已探明";
+            intelTitle.text=live?"敌军战况 · 在场可见":AmbushKnown?"两军兵势 · 已核实":"两军兵势 · 已探明";
             intelTotals.text=$"魏 {total:N0} 人　／　韩 {own.Sum():N0} 人";
             for(int i=0;i<enemy.Length;i++){
                 enemyNumbers[i].text=enemy[i].ToString("N0");ownNumbers[i].text=own[i].ToString("N0");

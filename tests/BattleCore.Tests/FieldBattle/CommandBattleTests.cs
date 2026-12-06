@@ -92,6 +92,25 @@ public class CommandBattleTests
         if(defenders==10)Assert.That(sim.LastImpacts.Sum(h=>h.Lost),Is.EqualTo(10));
     }
 
+    [TestCase(UnitType.Archer,"CavalryContact")]
+    [TestCase(UnitType.Spear,"ChargeBlocked")]
+    public void DirectedCavalryChargeAcceleratesAndResolvesContact(UnitType defender,string expected)
+    {
+        var input=Match(new[]{Unit("horse",UnitType.Cavalry)},new[]{Unit("foe",defender)});
+        input.Player.Stance=input.Enemy.Stance=Stance.Steady;
+        var sim=new FieldBattleSimulation(rules,input);
+        var order=new BattleCommand{Id="charge",Tick=1,Side=BattleSide.Player,Type=CommandType.Charge,SquadId="horse",TargetSquadId="foe"};
+        sim.Advance(new[]{order});
+        var horse=sim.Squads[0];decimal start=horse.Y;
+        var events=new List<BattleEvent>(sim.Advance(Array.Empty<BattleCommand>()).Events);
+        Assert.That(horse.DirectedCharge,Is.True);
+        Assert.That(horse.Y-start,Is.GreaterThan(rules.Units[(int)UnitType.Cavalry].Speed));
+        for(int i=0;i<rules.Command.LocalDuration-1;i++)events.AddRange(sim.Advance(Array.Empty<BattleCommand>()).Events);
+        Assert.That(events.Count(e=>e.Type==expected),Is.EqualTo(1));
+        if(defender==UnitType.Spear)Assert.That(events.Any(e=>e.Type=="CavalryContact"),Is.False);
+        Assert.That(horse.DirectedCharge,Is.False);
+    }
+
     [Test]
     public void RingSlowsActualAdvance()
     {
