@@ -1,0 +1,6 @@
+{
+  "name": "BattleCore",
+  "rootNamespace": "WarringStates.BattleCore",
+  "autoReferenced": true,
+  "noEngineReferences": true
+}

@@ -1,0 +1,138 @@
+{
+  "version": "v01",
+  "tickSeconds": 1,
+  "units": {
+    "spear":   { "attack": 100, "defense": 100, "speed": 1.0, "attackRange": 2, "footprintRadius": 0.8 },
+    "shield":  { "attack": 75,  "defense": 150, "speed": 0.8, "attackRange": 2, "footprintRadius": 0.8 },
+    "archer":  { "attack": 90,  "defense": 60,  "speed": 0.9, "attackRange": 12, "footprintRadius": 0.7 },
+    "cavalry": { "attack": 115, "defense": 95,  "speed": 1.8, "attackRange": 2, "footprintRadius": 0.9 }
+  },
+  "battlefield": {
+    "width": 36, "depth": 64, "deploymentColumns": 6, "deploymentRows": 4,
+    "deploymentCellSize": 4, "deploymentRearInset": 2,
+    "maxSquadsPerSide": 8, "maxReserveSquadsPerSide": 2,
+    "plainsFrontWidthMultiplier": 1, "passFrontWidthMultiplier": 0.7,
+    "passChokeDepth": 12, "visibilityRange": 24, "supportRadius": 6,
+    "meleeRange": 2, "turnDegreesPerTick": 90, "frontDegrees": 60, "sideDegrees": 120
+  },
+  "damage": {
+    "rate": 0.008, "frontalContactRatio": 0.55, "rangedContactRatio": 0.75, "chargeContactRatio": 0.85,
+    "trainingBase": 0.5, "trainingSlope": 1.0,
+    "energyBase": 0.5, "energySlope": 0.5,
+    "moraleBase": 0.5, "moraleSlope": 0.5,
+    "formationBase": 0.65, "formationSlope": 0.35,
+    "statScale": 100, "counterMinMultiplier": 0.25, "counterMaxMultiplier": 2.2,
+    "defaultCounterMultiplier": 1.0, "archerMeleeMultiplier": 0.45
+  },
+  "formation": {
+    "min": 0, "max": 100, "lossPerCasualtyPercentagePoint": 1.5,
+    "flankOrRearLossMultiplier": 1.3, "idleRecoveryPerTick": 1, "holdingRecoveryPerTick": 2
+  },
+  "energy": {
+    "min": 0, "max": 100, "engagementCostPerTick": 0.35, "fastMoveCostPerTick": 0.45,
+    "fastMoveMinSpeed": 1.4, "idleRecoveryPerTick": 0.4, "steadyRecoveryMultiplier": 1.25
+  },
+  "morale": {
+    "min": 0, "max": 100, "routBelow": 20,
+    "casualtyWindowTicks": 10, "casualtyFractionThreshold": 0.10, "casualtyShock": 8,
+    "casualtyCooldownTicks": 10, "panicShock": 10, "panicReceiverCooldownTicks": 8,
+    "idleRecoveryPerTick": 0.4, "recoveryCapAboveStart": 10
+  },
+  "highlights": {
+    "spear": {
+      "minFormation": 60, "minEnergy": 30, "prepareTicks": 2, "cooldownTicks": 12,
+      "energyCost": 5, "moraleShock": 10, "formationShock": 10,
+      "bracedChargeDamageMultiplier": 0.4, "bracedSpearDamageMultiplier": 1.5,
+      "bracedSpearBonusTicks": 2, "bracedMoraleShock": 8, "bracedFormationShock": 15
+    },
+    "shield": {
+      "minFormation": 75, "minEnergy": 45, "prepareTicks": 3, "cooldownTicks": 15,
+      "targetFormationAtMost": 55, "targetEnergyBelow": 45,
+      "energyCost": 8, "moraleShock": 12, "formationShock": 22,
+      "coverMinFormation": 60, "coverArrowDamageMultiplier": 0.5
+    },
+    "archer": {
+      "minFormation": 60, "minEnergy": 35, "prepareTicks": 3, "cooldownTicks": 12,
+      "energyCost": 6, "moraleShock": 12, "formationShock": 15
+    },
+    "cavalry": {
+      "minFormation": 50, "minEnergy": 35, "prepareTicks": 2, "cooldownTicks": 10,
+      "minRunUpSpeed": 1.4, "windowTargetFormationAtMost": 55, "windowShockBonus": 0.25,
+      "energyCost": 8, "chargeDamageMultiplier": 1.6, "chargeDamageTicks": 3,
+      "frontMoraleShock": 10, "flankMoraleShock": 20, "rearMoraleShock": 25, "formationShock": 25
+    }
+  },
+  "commands": {
+    "stanceCooldownTicks": 8, "localCooldownTicks": 12, "localDurationTicks": 8,
+    "localActivationDelayTicks": 1, "selectionTimeScale": 0.2,
+    "steadyAttackFrequency": 0.90, "steadyFormationLossMultiplier": 0.85,
+    "assaultAttackFrequency": 1.12, "assaultEngagementCostMultiplier": 1.30,
+    "assaultFormationLossMultiplier": 1.15, "flankCavalryMoveCostMultiplier": 1.15,
+    "reserveMoraleGain": 8, "reserveZoneCooldownTicks": 8
+  },
+  "orders": {
+    "authorityMin": 0, "authorityMax": 100, "authorityInitial": 30,
+    "authorityPerEngagedTick": 0.6, "authorityPerFirstEnemyRout": 5,
+    "sharedCooldownTicks": 6,
+    "rally": {
+      "cost": 35, "cooldownTicks": 25, "durationTicks": 8, "moraleGain": 12,
+      "formationRecoveryMultiplier": 1.5, "minorDisruptionClears": 1
+    },
+    "breakthrough": {
+      "cost": 40, "cooldownTicks": 25, "durationTicks": 6, "formationShockBonus": 0.60,
+      "flankOrRearChargeMoraleShockBonus": 0.50, "otherHighlightMoraleShockBonus": 0.25,
+      "casualtyMoraleShockMultiplier": 0.5
+    },
+    "feint": {
+      "cost": 35, "cooldownTicks": 25, "moraleShock": 15, "formationShock": 25,
+      "targetCooldownTicks": 20, "holdingMinFormation": 80, "holdingEffectMultiplier": 0.5
+    }
+  },
+  "officers": {
+    "commander": {
+      "referenceCommand": 60, "initialMoraleBase": 65, "initialMoralePerCommand": 0.25,
+      "initialMoraleMin": 35, "initialMoraleMax": 95, "stanceChangeLossBase": 4,
+      "stanceChangeCommandDivisor": 100, "stanceChangeMultiplierMin": 0.6, "stanceChangeMultiplierMax": 1.4
+    },
+    "vanguard": {
+      "referenceValor": 60, "formationShockDivisor": 250, "bonusMin": -0.15, "bonusMax": 0.15
+    },
+    "strategist": {
+      "referenceStrategy": 60, "feintDivisor": 200, "multiplierMin": 0.8, "multiplierMax": 1.2
+    }
+  },
+  "specializations": {
+    "ratingBase": 40, "ratingSpan": 52, "fameMinRating": 80, "peakMinRating": 92,
+    "comparisonRatings": [55, 85, 95],
+    "cavalry": {
+      "chargeMoraleShockBonusLow": 0.15, "chargeMoraleShockBonusHigh": 0.35,
+      "fameWindowFormationShockBonus": 0.10, "peakWindowFormationShockBonus": 0.15
+    },
+    "ironWall": {
+      "holdingFormationLossReductionLow": 0.15, "holdingFormationLossReductionHigh": 0.30,
+      "reformMinFormation": 20, "reformMaxFormation": 40, "reformPrepareTicks": 3,
+      "fameReform": 15, "peakReform": 20, "reformCharges": 1
+    }
+  },
+  "ai": {
+    "decisionIntervalTicks": 3, "localAdvantageAbove": 1.25, "localPressureBelow": 0.8,
+    "enemyTiredBelow": 45, "sustainedRangedPressureTicks": 6
+  },
+  "outcome": {
+    "fieldTimeoutTicks": 180, "defaultDefenseTargetTicks": 120,
+    "collapseAtOrBelowFraction": 0.30, "collapseHoldTicks": 8
+  },
+  "pursuit": {
+    "maxTicks": 10, "confirmationTicks": 2, "guardSafeFraction": 0.60,
+    "guardDangerFraction": 0.30, "flankDangerTicks": 2, "escapeSpeed": 1.4,
+    "nearEnemyRadius": 4, "channelCount": 3, "exitControlRadius": 4, "controlHoldTicks": 3,
+    "escapedCaptureChance": 0, "routedGuardCaptureChance": 0.40,
+    "contactCaptureChance": 0.75, "enclosedCaptureChance": 1.0, "trappedDeathChance": 0.10
+  },
+  "casualtySplit": {
+    "victoryOrOrderlyWithdrawal": { "dead": 0.15, "wounded": 0.65, "dispersed": 0.20, "captured": 0 },
+    "enclosedDefeat": { "dead": 0.35, "wounded": 0.30, "dispersed": 0.10, "captured": 0.25 },
+    "other": { "dead": 0.25, "wounded": 0.55, "dispersed": 0.15, "captured": 0.05 },
+    "lightWoundFraction": 0.90, "heavyWoundFraction": 0.10
+  }
+}

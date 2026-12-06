@@ -1,0 +1,6 @@
+{
+  "name": "CampaignCore",
+  "rootNamespace": "WarringStates.CampaignCore",
+  "autoReferenced": true,
+  "noEngineReferences": true
+}

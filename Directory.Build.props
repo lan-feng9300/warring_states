@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup>
+    <!-- Keep SDK-generated C# and binaries outside the Unity package directory. -->
+    <ArtifactsPath>$(MSBuildThisFileDirectory)artifacts</ArtifactsPath>
+  </PropertyGroup>
+</Project>

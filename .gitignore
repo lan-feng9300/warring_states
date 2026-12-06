@@ -1,0 +1,39 @@
+# .NET build and test outputs
+[Bb]in/
+[Oo]bj/
+TestResults/
+artifacts/
+*.trx
+*.user
+*.suo
+.vs/
+.idea/
+
+# Unity-generated directories and solution files
+[Ll]ibrary/
+[Tt]emp/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+[Mm]emoryCaptures/
+[Rr]ecordings/
+[Bb]uild/
+[Bb]uilds/
+*.csproj
+*.sln
+!/WarringStates.sln
+!/src/BattleCore/BattleCore.csproj
+!/tests/BattleCore.Tests/BattleCore.Tests.csproj
+!/tools/BattleCore.Cli/BattleCore.Cli.csproj
+*.unityproj
+*.apk
+*.aab
+*.unitypackage
+
+# OS metadata
+.DS_Store
+Thumbs.db
+!/src/CampaignCore/CampaignCore.csproj
+!/tests/CampaignCore.Tests/CampaignCore.Tests.csproj
+!/tools/CampaignCore.Cli/CampaignCore.Cli.csproj
+/UnityClient/Assets/Resources/campaign_v01.json
+/UnityClient/Assets/Resources/campaign_v01.json.meta

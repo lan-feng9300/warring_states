@@ -1,0 +1,7 @@
+{
+  "name": "com.warringstates.campaign-core",
+  "version": "0.1.0",
+  "displayName": "Warring States Campaign Core",
+  "description": "Deterministic campaign economy for Warring States.",
+  "unity": "6000.0"
+}

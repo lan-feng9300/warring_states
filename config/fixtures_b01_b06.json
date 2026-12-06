@@ -1,0 +1,559 @@
+{
+  "version": "v01",
+  "battles": [
+    {
+      "id": "B01",
+      "title": "韩国 6000 对魏国 10000",
+      "terrain": "Plains",
+      "objective": "Field",
+      "defenseTargetTicks": null,
+      "seeds": [
+        1011,
+        1027,
+        1053
+      ],
+      "player": {
+        "name": "韩国",
+        "aiTemplate": "ReserveCounter",
+        "initialStance": "Steady",
+        "squads": [
+          { "id": "P01", "unit": "Shield", "soldiers": 1000, "training": 80, "morale": 75, "energy": 95, "formation": 100, "column": 2, "row": 3, "role": "Frontline" },
+          { "id": "P02", "unit": "Shield", "soldiers": 1000, "training": 80, "morale": 75, "energy": 95, "formation": 100, "column": 3, "row": 3, "role": "Frontline" },
+          { "id": "P03", "unit": "Spear", "soldiers": 1000, "training": 80, "morale": 75, "energy": 95, "formation": 100, "column": 2, "row": 0, "role": "Reserve" },
+          { "id": "P04", "unit": "Archer", "soldiers": 1000, "training": 80, "morale": 75, "energy": 95, "formation": 100, "column": 3, "row": 2, "role": "Ranged" },
+          { "id": "P05", "unit": "Cavalry", "soldiers": 1000, "training": 80, "morale": 75, "energy": 95, "formation": 100, "column": 0, "row": 3, "role": "Flank" },
+          { "id": "P06", "unit": "Cavalry", "soldiers": 1000, "training": 80, "morale": 75, "energy": 95, "formation": 100, "column": 5, "row": 3, "role": "Flank" }
+        ],
+        "commander": {
+          "id": "P-commander",
+          "squadId": "P01",
+          "command": 91,
+          "valor": 65,
+          "strategy": 65,
+          "rating": 91,
+          "specialization": "None"
+        },
+        "vanguard": {
+          "id": "P-vanguard",
+          "squadId": "P05",
+          "command": 60,
+          "valor": 70,
+          "strategy": 55,
+          "rating": 70,
+          "specialization": "Cavalry"
+        },
+        "strategist": {
+          "id": "P-strategist",
+          "squadId": "P04",
+          "command": 55,
+          "valor": 45,
+          "strategy": 70,
+          "rating": 70,
+          "specialization": "None"
+        }
+      },
+      "enemy": {
+        "name": "魏国",
+        "aiTemplate": "CentralBreakthrough",
+        "initialStance": "Assault",
+        "squads": [
+          { "id": "E01", "unit": "Shield", "soldiers": 1500, "training": 70, "morale": 65, "energy": 60, "formation": 100, "column": 2, "row": 3, "role": "Frontline" },
+          { "id": "E02", "unit": "Shield", "soldiers": 1500, "training": 70, "morale": 65, "energy": 60, "formation": 100, "column": 3, "row": 3, "role": "Frontline" },
+          { "id": "E03", "unit": "Spear", "soldiers": 1500, "training": 70, "morale": 65, "energy": 60, "formation": 100, "column": 2, "row": 2, "role": "Frontline" },
+          { "id": "E04", "unit": "Spear", "soldiers": 1500, "training": 70, "morale": 65, "energy": 60, "formation": 100, "column": 3, "row": 2, "role": "Frontline" },
+          { "id": "E05", "unit": "Archer", "soldiers": 1500, "training": 70, "morale": 65, "energy": 60, "formation": 100, "column": 2, "row": 1, "role": "Ranged" },
+          { "id": "E06", "unit": "Archer", "soldiers": 1500, "training": 70, "morale": 65, "energy": 60, "formation": 100, "column": 3, "row": 1, "role": "Ranged" },
+          { "id": "E07", "unit": "Cavalry", "soldiers": 1000, "training": 70, "morale": 65, "energy": 60, "formation": 100, "column": 5, "row": 3, "role": "Flank" }
+        ],
+        "commander": {
+          "id": "E-commander",
+          "squadId": "E01",
+          "command": 76,
+          "valor": 65,
+          "strategy": 65,
+          "rating": 76,
+          "specialization": "None"
+        },
+        "vanguard": {
+          "id": "E-vanguard",
+          "squadId": "E01",
+          "command": 60,
+          "valor": 70,
+          "strategy": 55,
+          "rating": 70,
+          "specialization": "None"
+        },
+        "strategist": {
+          "id": "E-strategist",
+          "squadId": "E05",
+          "command": 55,
+          "valor": 45,
+          "strategy": 70,
+          "rating": 70,
+          "specialization": "None"
+        }
+      }
+    },
+    {
+      "id": "B02",
+      "title": "四兵种镜像",
+      "terrain": "Plains",
+      "objective": "Field",
+      "defenseTargetTicks": null,
+      "seeds": [
+        2011,
+        2027,
+        2053
+      ],
+      "player": {
+        "name": "蓝军",
+        "aiTemplate": "SteadyAttrition",
+        "initialStance": "Steady",
+        "squads": [
+          { "id": "P01", "unit": "Shield", "soldiers": 1800, "training": 70, "morale": 70, "energy": 85, "formation": 100, "column": 2, "row": 3, "role": "Frontline" },
+          { "id": "P02", "unit": "Spear", "soldiers": 1800, "training": 70, "morale": 70, "energy": 85, "formation": 100, "column": 3, "row": 3, "role": "Frontline" },
+          { "id": "P03", "unit": "Spear", "soldiers": 1400, "training": 70, "morale": 70, "energy": 85, "formation": 100, "column": 1, "row": 3, "role": "Frontline" },
+          { "id": "P04", "unit": "Archer", "soldiers": 1500, "training": 70, "morale": 70, "energy": 85, "formation": 100, "column": 2, "row": 2, "role": "Ranged" },
+          { "id": "P05", "unit": "Archer", "soldiers": 1500, "training": 70, "morale": 70, "energy": 85, "formation": 100, "column": 3, "row": 2, "role": "Ranged" },
+          { "id": "P06", "unit": "Cavalry", "soldiers": 1000, "training": 70, "morale": 70, "energy": 85, "formation": 100, "column": 0, "row": 3, "role": "Flank" },
+          { "id": "P07", "unit": "Cavalry", "soldiers": 1000, "training": 70, "morale": 70, "energy": 85, "formation": 100, "column": 5, "row": 0, "role": "Reserve" }
+        ],
+        "commander": {
+          "id": "P-commander",
+          "squadId": "P01",
+          "command": 75,
+          "valor": 65,
+          "strategy": 65,
+          "rating": 75,
+          "specialization": "None"
+        },
+        "vanguard": {
+          "id": "P-vanguard",
+          "squadId": "P01",
+          "command": 60,
+          "valor": 70,
+          "strategy": 55,
+          "rating": 70,
+          "specialization": "None"
+        },
+        "strategist": {
+          "id": "P-strategist",
+          "squadId": "P04",
+          "command": 55,
+          "valor": 45,
+          "strategy": 70,
+          "rating": 70,
+          "specialization": "None"
+        }
+      },
+      "enemy": {
+        "name": "红军",
+        "aiTemplate": "SteadyAttrition",
+        "initialStance": "Steady",
+        "squads": [
+          { "id": "E01", "unit": "Shield", "soldiers": 1800, "training": 70, "morale": 70, "energy": 85, "formation": 100, "column": 2, "row": 3, "role": "Frontline" },
+          { "id": "E02", "unit": "Spear", "soldiers": 1800, "training": 70, "morale": 70, "energy": 85, "formation": 100, "column": 3, "row": 3, "role": "Frontline" },
+          { "id": "E03", "unit": "Spear", "soldiers": 1400, "training": 70, "morale": 70, "energy": 85, "formation": 100, "column": 1, "row": 3, "role": "Frontline" },
+          { "id": "E04", "unit": "Archer", "soldiers": 1500, "training": 70, "morale": 70, "energy": 85, "formation": 100, "column": 2, "row": 2, "role": "Ranged" },
+          { "id": "E05", "unit": "Archer", "soldiers": 1500, "training": 70, "morale": 70, "energy": 85, "formation": 100, "column": 3, "row": 2, "role": "Ranged" },
+          { "id": "E06", "unit": "Cavalry", "soldiers": 1000, "training": 70, "morale": 70, "energy": 85, "formation": 100, "column": 0, "row": 3, "role": "Flank" },
+          { "id": "E07", "unit": "Cavalry", "soldiers": 1000, "training": 70, "morale": 70, "energy": 85, "formation": 100, "column": 5, "row": 0, "role": "Reserve" }
+        ],
+        "commander": {
+          "id": "E-commander",
+          "squadId": "E01",
+          "command": 75,
+          "valor": 65,
+          "strategy": 65,
+          "rating": 75,
+          "specialization": "None"
+        },
+        "vanguard": {
+          "id": "E-vanguard",
+          "squadId": "E01",
+          "command": 60,
+          "valor": 70,
+          "strategy": 55,
+          "rating": 70,
+          "specialization": "None"
+        },
+        "strategist": {
+          "id": "E-strategist",
+          "squadId": "E04",
+          "command": 55,
+          "valor": 45,
+          "strategy": 70,
+          "rating": 70,
+          "specialization": "None"
+        }
+      }
+    },
+    {
+      "id": "B03",
+      "title": "优势方与诱敌深入",
+      "terrain": "Plains",
+      "objective": "Field",
+      "defenseTargetTicks": null,
+      "seeds": [
+        3011,
+        3027,
+        3053
+      ],
+      "player": {
+        "name": "蓝军",
+        "aiTemplate": "CentralBreakthrough",
+        "initialStance": "Steady",
+        "squads": [
+          { "id": "P01", "unit": "Shield", "soldiers": 1800, "training": 72, "morale": 72, "energy": 90, "formation": 100, "column": 2, "row": 3, "role": "Frontline" },
+          { "id": "P02", "unit": "Spear", "soldiers": 1800, "training": 72, "morale": 72, "energy": 90, "formation": 100, "column": 3, "row": 3, "role": "Frontline" },
+          { "id": "P03", "unit": "Spear", "soldiers": 1400, "training": 72, "morale": 72, "energy": 90, "formation": 100, "column": 1, "row": 3, "role": "Frontline" },
+          { "id": "P04", "unit": "Archer", "soldiers": 1500, "training": 72, "morale": 72, "energy": 90, "formation": 100, "column": 2, "row": 2, "role": "Ranged" },
+          { "id": "P05", "unit": "Archer", "soldiers": 1500, "training": 72, "morale": 72, "energy": 90, "formation": 100, "column": 3, "row": 2, "role": "Ranged" },
+          { "id": "P06", "unit": "Cavalry", "soldiers": 1000, "training": 72, "morale": 72, "energy": 90, "formation": 100, "column": 0, "row": 3, "role": "Flank" },
+          { "id": "P07", "unit": "Cavalry", "soldiers": 1000, "training": 72, "morale": 72, "energy": 90, "formation": 100, "column": 5, "row": 0, "role": "Reserve" }
+        ],
+        "commander": {
+          "id": "P-commander",
+          "squadId": "P01",
+          "command": 78,
+          "valor": 65,
+          "strategy": 65,
+          "rating": 78,
+          "specialization": "None"
+        },
+        "vanguard": {
+          "id": "P-vanguard",
+          "squadId": "P01",
+          "command": 60,
+          "valor": 70,
+          "strategy": 55,
+          "rating": 70,
+          "specialization": "None"
+        },
+        "strategist": {
+          "id": "P-strategist",
+          "squadId": "P04",
+          "command": 55,
+          "valor": 45,
+          "strategy": 70,
+          "rating": 70,
+          "specialization": "None"
+        }
+      },
+      "enemy": {
+        "name": "红军",
+        "aiTemplate": "BaitAndCounter",
+        "initialStance": "Steady",
+        "squads": [
+          { "id": "E01", "unit": "Shield", "soldiers": 1200, "training": 75, "morale": 72, "energy": 88, "formation": 100, "column": 2, "row": 2, "role": "Frontline" },
+          { "id": "E02", "unit": "Spear", "soldiers": 1200, "training": 75, "morale": 72, "energy": 88, "formation": 100, "column": 3, "row": 3, "role": "Frontline" },
+          { "id": "E03", "unit": "Archer", "soldiers": 1000, "training": 75, "morale": 72, "energy": 88, "formation": 100, "column": 3, "row": 1, "role": "Ranged" },
+          { "id": "E04", "unit": "Cavalry", "soldiers": 1000, "training": 75, "morale": 72, "energy": 88, "formation": 100, "column": 5, "row": 3, "role": "Flank" },
+          { "id": "E05", "unit": "Cavalry", "soldiers": 800, "training": 75, "morale": 72, "energy": 88, "formation": 100, "column": 0, "row": 0, "role": "Reserve" },
+          { "id": "E06", "unit": "Spear", "soldiers": 800, "training": 75, "morale": 72, "energy": 88, "formation": 100, "column": 2, "row": 3, "role": "Frontline" }
+        ],
+        "commander": {
+          "id": "E-commander",
+          "squadId": "E01",
+          "command": 80,
+          "valor": 65,
+          "strategy": 65,
+          "rating": 80,
+          "specialization": "None"
+        },
+        "vanguard": {
+          "id": "E-vanguard",
+          "squadId": "E01",
+          "command": 60,
+          "valor": 70,
+          "strategy": 55,
+          "rating": 70,
+          "specialization": "None"
+        },
+        "strategist": {
+          "id": "E-strategist",
+          "squadId": "E03",
+          "command": 55,
+          "valor": 45,
+          "strategy": 70,
+          "rating": 70,
+          "specialization": "None"
+        }
+      }
+    },
+    {
+      "id": "B04",
+      "title": "关隘 3000 守 8000",
+      "terrain": "Pass",
+      "objective": "Defense",
+      "defenseTargetTicks": 120,
+      "seeds": [
+        4011,
+        4027,
+        4053
+      ],
+      "player": {
+        "name": "守军",
+        "aiTemplate": "ReserveCounter",
+        "initialStance": "Steady",
+        "squads": [
+          { "id": "P01", "unit": "Shield", "soldiers": 900, "training": 78, "morale": 75, "energy": 90, "formation": 100, "column": 2, "row": 3, "role": "Frontline" },
+          { "id": "P02", "unit": "Spear", "soldiers": 800, "training": 78, "morale": 75, "energy": 90, "formation": 100, "column": 3, "row": 3, "role": "Frontline" },
+          { "id": "P03", "unit": "Archer", "soldiers": 700, "training": 78, "morale": 75, "energy": 90, "formation": 100, "column": 2, "row": 2, "role": "Ranged" },
+          { "id": "P04", "unit": "Spear", "soldiers": 600, "training": 78, "morale": 75, "energy": 90, "formation": 100, "column": 3, "row": 0, "role": "Reserve" }
+        ],
+        "commander": {
+          "id": "P-commander",
+          "squadId": "P01",
+          "command": 84,
+          "valor": 65,
+          "strategy": 65,
+          "rating": 84,
+          "specialization": "None"
+        },
+        "vanguard": {
+          "id": "P-vanguard",
+          "squadId": "P01",
+          "command": 60,
+          "valor": 70,
+          "strategy": 55,
+          "rating": 70,
+          "specialization": "IronWall"
+        },
+        "strategist": {
+          "id": "P-strategist",
+          "squadId": "P03",
+          "command": 55,
+          "valor": 45,
+          "strategy": 70,
+          "rating": 70,
+          "specialization": "None"
+        }
+      },
+      "enemy": {
+        "name": "攻军",
+        "aiTemplate": "CentralBreakthrough",
+        "initialStance": "Assault",
+        "squads": [
+          { "id": "E01", "unit": "Shield", "soldiers": 1600, "training": 68, "morale": 68, "energy": 85, "formation": 100, "column": 2, "row": 3, "role": "Frontline" },
+          { "id": "E02", "unit": "Shield", "soldiers": 1600, "training": 68, "morale": 68, "energy": 85, "formation": 100, "column": 3, "row": 3, "role": "Frontline" },
+          { "id": "E03", "unit": "Spear", "soldiers": 1400, "training": 68, "morale": 68, "energy": 85, "formation": 100, "column": 2, "row": 2, "role": "Frontline" },
+          { "id": "E04", "unit": "Spear", "soldiers": 1400, "training": 68, "morale": 68, "energy": 85, "formation": 100, "column": 3, "row": 2, "role": "Frontline" },
+          { "id": "E05", "unit": "Archer", "soldiers": 1200, "training": 68, "morale": 68, "energy": 85, "formation": 100, "column": 3, "row": 1, "role": "Ranged" },
+          { "id": "E06", "unit": "Cavalry", "soldiers": 800, "training": 68, "morale": 68, "energy": 85, "formation": 100, "column": 4, "row": 2, "role": "Flank" }
+        ],
+        "commander": {
+          "id": "E-commander",
+          "squadId": "E01",
+          "command": 75,
+          "valor": 65,
+          "strategy": 65,
+          "rating": 75,
+          "specialization": "None"
+        },
+        "vanguard": {
+          "id": "E-vanguard",
+          "squadId": "E01",
+          "command": 60,
+          "valor": 70,
+          "strategy": 55,
+          "rating": 70,
+          "specialization": "None"
+        },
+        "strategist": {
+          "id": "E-strategist",
+          "squadId": "E05",
+          "command": 55,
+          "valor": 45,
+          "strategy": 70,
+          "rating": 70,
+          "specialization": "None"
+        }
+      }
+    },
+    {
+      "id": "B05",
+      "title": "平原骑兵威胁",
+      "terrain": "Plains",
+      "objective": "Field",
+      "defenseTargetTicks": null,
+      "seeds": [
+        5011,
+        5027,
+        5053
+      ],
+      "player": {
+        "name": "蓝军",
+        "aiTemplate": "ReserveCounter",
+        "initialStance": "Steady",
+        "squads": [
+          { "id": "P01", "unit": "Shield", "soldiers": 1500, "training": 72, "morale": 70, "energy": 90, "formation": 100, "column": 2, "row": 3, "role": "Frontline" },
+          { "id": "P02", "unit": "Spear", "soldiers": 1500, "training": 72, "morale": 70, "energy": 90, "formation": 100, "column": 1, "row": 3, "role": "Frontline" },
+          { "id": "P03", "unit": "Spear", "soldiers": 1500, "training": 72, "morale": 70, "energy": 90, "formation": 100, "column": 4, "row": 3, "role": "Frontline" },
+          { "id": "P04", "unit": "Archer", "soldiers": 1500, "training": 72, "morale": 70, "energy": 90, "formation": 100, "column": 2, "row": 2, "role": "Ranged" },
+          { "id": "P05", "unit": "Cavalry", "soldiers": 1000, "training": 72, "morale": 70, "energy": 90, "formation": 100, "column": 0, "row": 3, "role": "Flank" },
+          { "id": "P06", "unit": "Shield", "soldiers": 1000, "training": 72, "morale": 70, "energy": 90, "formation": 100, "column": 3, "row": 0, "role": "Reserve" }
+        ],
+        "commander": {
+          "id": "P-commander",
+          "squadId": "P01",
+          "command": 78,
+          "valor": 65,
+          "strategy": 65,
+          "rating": 78,
+          "specialization": "None"
+        },
+        "vanguard": {
+          "id": "P-vanguard",
+          "squadId": "P01",
+          "command": 60,
+          "valor": 70,
+          "strategy": 55,
+          "rating": 70,
+          "specialization": "None"
+        },
+        "strategist": {
+          "id": "P-strategist",
+          "squadId": "P04",
+          "command": 55,
+          "valor": 45,
+          "strategy": 70,
+          "rating": 70,
+          "specialization": "None"
+        }
+      },
+      "enemy": {
+        "name": "红军",
+        "aiTemplate": "FlankEnvelopment",
+        "initialStance": "Flank",
+        "squads": [
+          { "id": "E01", "unit": "Shield", "soldiers": 1000, "training": 72, "morale": 70, "energy": 90, "formation": 100, "column": 2, "row": 3, "role": "Frontline" },
+          { "id": "E02", "unit": "Spear", "soldiers": 1000, "training": 72, "morale": 70, "energy": 90, "formation": 100, "column": 3, "row": 3, "role": "Frontline" },
+          { "id": "E03", "unit": "Archer", "soldiers": 1000, "training": 72, "morale": 70, "energy": 90, "formation": 100, "column": 2, "row": 2, "role": "Ranged" },
+          { "id": "E04", "unit": "Cavalry", "soldiers": 1800, "training": 72, "morale": 70, "energy": 90, "formation": 100, "column": 0, "row": 3, "role": "Flank" },
+          { "id": "E05", "unit": "Cavalry", "soldiers": 1800, "training": 72, "morale": 70, "energy": 90, "formation": 100, "column": 5, "row": 3, "role": "Flank" },
+          { "id": "E06", "unit": "Cavalry", "soldiers": 1400, "training": 72, "morale": 70, "energy": 90, "formation": 100, "column": 4, "row": 3, "role": "Flank" }
+        ],
+        "commander": {
+          "id": "E-commander",
+          "squadId": "E01",
+          "command": 78,
+          "valor": 65,
+          "strategy": 65,
+          "rating": 78,
+          "specialization": "None"
+        },
+        "vanguard": {
+          "id": "E-vanguard",
+          "squadId": "E04",
+          "command": 60,
+          "valor": 70,
+          "strategy": 55,
+          "rating": 70,
+          "specialization": "Cavalry"
+        },
+        "strategist": {
+          "id": "E-strategist",
+          "squadId": "E03",
+          "command": 55,
+          "valor": 45,
+          "strategy": 70,
+          "rating": 70,
+          "specialization": "None"
+        }
+      }
+    },
+    {
+      "id": "B06",
+      "title": "疲劳精锐对满状态新兵",
+      "terrain": "Plains",
+      "objective": "Field",
+      "defenseTargetTicks": null,
+      "seeds": [
+        6011,
+        6027,
+        6053
+      ],
+      "player": {
+        "name": "精锐",
+        "aiTemplate": "SteadyAttrition",
+        "initialStance": "Steady",
+        "squads": [
+          { "id": "P01", "unit": "Shield", "soldiers": 1500, "training": 90, "morale": 70, "energy": 30, "formation": 100, "column": 2, "row": 3, "role": "Frontline" },
+          { "id": "P02", "unit": "Spear", "soldiers": 1500, "training": 90, "morale": 70, "energy": 30, "formation": 100, "column": 3, "row": 3, "role": "Frontline" },
+          { "id": "P03", "unit": "Shield", "soldiers": 1500, "training": 90, "morale": 70, "energy": 30, "formation": 100, "column": 1, "row": 3, "role": "Frontline" },
+          { "id": "P04", "unit": "Archer", "soldiers": 1500, "training": 90, "morale": 70, "energy": 30, "formation": 100, "column": 2, "row": 2, "role": "Ranged" },
+          { "id": "P05", "unit": "Cavalry", "soldiers": 1000, "training": 90, "morale": 70, "energy": 30, "formation": 100, "column": 5, "row": 3, "role": "Flank" },
+          { "id": "P06", "unit": "Spear", "soldiers": 1000, "training": 90, "morale": 70, "energy": 30, "formation": 100, "column": 3, "row": 0, "role": "Reserve" }
+        ],
+        "commander": {
+          "id": "P-commander",
+          "squadId": "P01",
+          "command": 76,
+          "valor": 65,
+          "strategy": 65,
+          "rating": 76,
+          "specialization": "None"
+        },
+        "vanguard": {
+          "id": "P-vanguard",
+          "squadId": "P01",
+          "command": 60,
+          "valor": 70,
+          "strategy": 55,
+          "rating": 70,
+          "specialization": "None"
+        },
+        "strategist": {
+          "id": "P-strategist",
+          "squadId": "P04",
+          "command": 55,
+          "valor": 45,
+          "strategy": 70,
+          "rating": 70,
+          "specialization": "None"
+        }
+      },
+      "enemy": {
+        "name": "新兵",
+        "aiTemplate": "ReserveCounter",
+        "initialStance": "Steady",
+        "squads": [
+          { "id": "E01", "unit": "Shield", "soldiers": 1500, "training": 50, "morale": 70, "energy": 95, "formation": 100, "column": 2, "row": 3, "role": "Frontline" },
+          { "id": "E02", "unit": "Spear", "soldiers": 1500, "training": 50, "morale": 70, "energy": 95, "formation": 100, "column": 3, "row": 3, "role": "Frontline" },
+          { "id": "E03", "unit": "Shield", "soldiers": 1500, "training": 50, "morale": 70, "energy": 95, "formation": 100, "column": 1, "row": 3, "role": "Frontline" },
+          { "id": "E04", "unit": "Archer", "soldiers": 1500, "training": 50, "morale": 70, "energy": 95, "formation": 100, "column": 2, "row": 2, "role": "Ranged" },
+          { "id": "E05", "unit": "Cavalry", "soldiers": 1000, "training": 50, "morale": 70, "energy": 95, "formation": 100, "column": 5, "row": 3, "role": "Flank" },
+          { "id": "E06", "unit": "Spear", "soldiers": 1000, "training": 50, "morale": 70, "energy": 95, "formation": 100, "column": 3, "row": 0, "role": "Reserve" }
+        ],
+        "commander": {
+          "id": "E-commander",
+          "squadId": "E01",
+          "command": 76,
+          "valor": 65,
+          "strategy": 65,
+          "rating": 76,
+          "specialization": "None"
+        },
+        "vanguard": {
+          "id": "E-vanguard",
+          "squadId": "E01",
+          "command": 60,
+          "valor": 70,
+          "strategy": 55,
+          "rating": 70,
+          "specialization": "None"
+        },
+        "strategist": {
+          "id": "E-strategist",
+          "squadId": "E04",
+          "command": 55,
+          "valor": 45,
+          "strategy": 70,
+          "rating": 70,
+          "specialization": "None"
+        }
+      }
+    }
+  ]
+}

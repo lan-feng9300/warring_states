@@ -1,0 +1,295 @@
+{
+  "version": "0.11.3",
+  "nations": [
+    {
+      "id": "Han",
+      "silver": 1000,
+      "grain": 1350,
+      "stability": 75,
+      "base": "Capital",
+      "front": "Gate",
+      "first": 6000,
+      "second": 1000
+    },
+    {
+      "id": "Wei",
+      "silver": 950,
+      "grain": 2000,
+      "stability": 70,
+      "base": "Farm",
+      "front": "Fort",
+      "first": 10000,
+      "second": 700
+    },
+    {
+      "id": "Zhao",
+      "silver": 1200,
+      "grain": 900,
+      "stability": 70,
+      "base": "Market",
+      "front": "Market",
+      "first": 3200,
+      "second": 700
+    }
+  ],
+  "cities": [
+    {
+      "id": "Capital",
+      "owner": "Han",
+      "type": "Capital",
+      "people": 14000,
+      "tax": 1,
+      "harvest": 1
+    },
+    {
+      "id": "Gate",
+      "owner": "Han",
+      "type": "Pass",
+      "people": 5500,
+      "tax": 0.85,
+      "harvest": 0.7
+    },
+    {
+      "id": "Farm",
+      "owner": "Wei",
+      "type": "Farm",
+      "people": 12000,
+      "tax": 0.8,
+      "harvest": 0.85
+    },
+    {
+      "id": "Fort",
+      "owner": "Wei",
+      "type": "Fort",
+      "people": 6500,
+      "tax": 0.9,
+      "harvest": 0.8
+    },
+    {
+      "id": "Market",
+      "owner": "Zhao",
+      "type": "Market",
+      "people": 12000,
+      "tax": 1.35,
+      "harvest": 1
+    }
+  ],
+  "roads": [
+    [
+      "Capital",
+      "Gate"
+    ],
+    [
+      "Capital",
+      "Market"
+    ],
+    [
+      "Gate",
+      "Farm"
+    ],
+    [
+      "Farm",
+      "Fort"
+    ],
+    [
+      "Fort",
+      "Market"
+    ]
+  ],
+  "policies": {
+    "Balanced": {
+      "Tax": 1,
+      "Harvest": 1,
+      "Levy": 1,
+      "Training": 1,
+      "Rations": 1,
+      "TrainingCost": 1,
+      "EducationCost": 1,
+      "ExtraBirthAnnual": 0
+    },
+    "Rest": {
+      "Tax": 1,
+      "Harvest": 1.1,
+      "Levy": 0.85,
+      "Training": 1,
+      "Rations": 1,
+      "TrainingCost": 1,
+      "EducationCost": 1,
+      "ExtraBirthAnnual": 0.003
+    },
+    "Arms": {
+      "Tax": 1,
+      "Harvest": 1,
+      "Levy": 1.15,
+      "Training": 1.15,
+      "Rations": 1.1,
+      "TrainingCost": 1.1,
+      "EducationCost": 1,
+      "ExtraBirthAnnual": 0
+    },
+    "Talent": {
+      "Tax": 0.95,
+      "Harvest": 1,
+      "Levy": 1,
+      "Training": 1,
+      "Rations": 1,
+      "TrainingCost": 1,
+      "EducationCost": 1.1,
+      "ExtraBirthAnnual": 0
+    },
+    "Trade": {
+      "Tax": 1.12,
+      "Harvest": 1,
+      "Levy": 0.9,
+      "Training": 1,
+      "Rations": 1,
+      "TrainingCost": 1,
+      "EducationCost": 1,
+      "ExtraBirthAnnual": 0
+    }
+  },
+  "talentLearningBonus": 0.15,
+  "officers": {
+    "Premier": 84,
+    "Agriculture": 80,
+    "Treasury": 78,
+    "Military": 76,
+    "Education": 82
+  },
+  "rules": {
+    "tax": 0.012,
+    "harvest": 0.02,
+    "pay": 0.016,
+    "rations": 0.045,
+    "birthAnnual": 0.006,
+    "officeBonus": 0.2,
+    "trainingBudget": 28,
+    "educationBudget": 10,
+    "trainingGain": 2,
+    "restGain": 8,
+    "levyLimit": 200,
+    "levyCost": 0.1,
+    "levyTraining": 35,
+    "trainingStart": 65,
+    "energyStart": 90,
+    "trucePrice": 130,
+    "truceTurns": 18,
+    "roadTurns": 3,
+    "marchGrain": 0.0009,
+    "marchFatigue": 2,
+    "pacifyMonths": 4,
+    "initialYield": 0.5,
+    "recoveryMonths": 3,
+    "heavyRecoveryMonths": 6,
+    "winnerLoss": 0.035,
+    "loserLoss": 0.12,
+    "deadShare": 0.2,
+    "heavyShare": 0.1,
+    "disperseShare": 0.1,
+    "prisonerShare": 0.05,
+    "minGarrison": 400,
+    "attackRatio": 1.15,
+    "defenseScore": 200,
+    "attackScore": 80,
+    "idleScore": 10,
+    "grainReserve": 450,
+    "silverReserve": 250,
+    "stabilityLoss": 3,
+    "stabilityGain": 1,
+    "growthCap": 100,
+    "peaceCooldownTurns": 54,
+    "advantageSurcharge": 0.65,
+    "lostCitySurcharge": 0.5,
+    "coreAttackMargin": 3,
+    "coreReserveFraction": 0.72
+  },
+  "roadDurations": {
+    "Farm/Fort": 7
+  },
+  "academy": {
+    "hireCost": 0,
+    "stipend": 5,
+    "veteranAge": 53,
+    "pupilAge": 17,
+    "veteranSkill": 56,
+    "pupilSkill": 84,
+    "potential": 98,
+    "mentorAge": 50,
+    "monthsToLearn": 6,
+    "monthlySkill": 0.45,
+    "annualDecline": 1.2,
+    "name": "韩昭",
+    "potentialStars": 7,
+    "startingStars": 6,
+    "startsAtCourt": true,
+    "taxWeight": 0.55,
+    "levyWeight": 0.7
+  },
+  "construction": {
+    "landmarkCost": [
+      300,
+      600
+    ],
+    "landmarkMonths": [
+      3,
+      6
+    ],
+    "cityCost": [
+      220,
+      440
+    ],
+    "cityMonths": [
+      3,
+      5
+    ],
+    "baseGateHp": 800,
+    "breachPerTurn": 400,
+    "effects": {
+      "Palace": [
+        0,
+        2,
+        4
+      ],
+      "Academy": [
+        0,
+        0.05,
+        0.1
+      ],
+      "DrillGround": [
+        0,
+        0.1,
+        0.2
+      ],
+      "ImperialRoad": [
+        0,
+        0.1,
+        0.2
+      ],
+      "Farm": [
+        0,
+        0.15,
+        0.3
+      ],
+      "Market": [
+        0,
+        0.15,
+        0.3
+      ],
+      "Fort": [
+        0,
+        0.1,
+        0.2
+      ],
+      "Pass": [
+        0,
+        200,
+        400
+      ],
+      "Capital": [
+        0,
+        0.15,
+        0.3
+      ]
+    }
+  }
+}

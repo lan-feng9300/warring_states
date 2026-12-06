@@ -1,0 +1,7 @@
+{
+  "name": "com.warringstates.battle-core",
+  "version": "0.1.0",
+  "displayName": "Warring States Battle Core",
+  "description": "Deterministic tactical battle contracts for Warring States.",
+  "unity": "6000.0"
+}
