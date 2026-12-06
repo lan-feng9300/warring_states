@@ -15,7 +15,7 @@ namespace Hexi
             Squad=squad;
             Position=From=Destination=Theatre.FieldPoint((float)squad.X,(float)squad.Y);
             Root.transform.position=Position;
-            brace=0;recoil=0;clock=0;dustTime=0;
+            brace=recoil=clock=dustTime=routAge=exitAge=breakAge=contactBeat=0;impactActive=false;contact=Vector2.zero;
             standingTroops=squad.Soldiers;System.Array.Clear(stagger,0,stagger.Length);
             if(dust!=null)dust.Clear();
         }
@@ -56,7 +56,11 @@ namespace Hexi
                     if(distance<nearest){nearest=distance;recoilSlot=i;}
                 }
             }
-            if(recoilSlot>=0)stagger[recoilSlot]=.48f;
+            if(recoilSlot>=0){
+                stagger[recoilSlot]=.48f;
+                if(hit.Kind==ImpactKind.Arrow)for(int j=0;j<Mathf.Min(after,1+hit.Lost/3);j++)
+                    stagger[slots[(recoilSlot+7*j)%after]]=.32f+(j%3)*.05f;
+            }
         }
         readonly Sprite[] poses;
         readonly SpriteRenderer banner;
@@ -117,17 +121,39 @@ namespace Hexi
             for(int i=0;i<Mathf.Min(8,stations.Length);i++)
                 stations[i]=new Vector2((i%4-1.5f)*.76f,(i/4-.5f)*1.14f);
         }
+        Vector2 contact;
+        float contactBeat,routAge,exitAge,breakAge;
+        bool impactActive;
+        readonly Color steadyMorale=Cutout.Ink("e0b960");
+        float sparkBeat;
+        public bool SparkAtContact(float dt,out Vector2 spot){
+            spot=Position+contact*.85f+Vector2.up*.65f;
+            if(contact==Vector2.zero || !Squad.Active || Squad.Side!=BattleSide.Player){sparkBeat=0;return false;}
+            sparkBeat+=dt;if(sparkBeat<.23f)return false;sparkBeat%=.23f;return true;
+        }
+        public void SetContact(Vector2 toward){contact=toward.normalized;}
+        public void BreakRanks(){breakAge=0;impactActive=true;}
         public void LaunchStone(){recoil=.35f;}
         public void Brace(){brace=.8f;}
         public void Animate(float t,float dt,float visualTime,bool battle){
             int soldiers=previewSoldiers??standingTroops;int facing=previewFacing??Squad.FacingOctant;
-            bool show=soldiers>0 && Squad.Flight==FlightFate.None && !Squad.Reserve;
+            bool leaving=Squad.Flight!=FlightFate.None;
+            exitAge=leaving?exitAge+dt:0;
+            bool fleeing=Squad.Routed || Squad.Flight==FlightFate.Escaped;
+            bool show=soldiers>0 && (!leaving || exitAge<.7f) && !Squad.Reserve;
             Root.SetActive(show);if(!show)return;
             Position=Vector2.Lerp(From,Destination,t);Root.transform.position=Position;
-            bool march=battle && Squad.Moving;bool sprint=march && Squad.DirectedCharge;
+            if(fleeing)routAge+=dt;else routAge=0;
+            float loose=Mathf.SmoothStep(0,1,Mathf.Clamp01(routAge/.8f));
+            bool march=battle && (Squad.Moving || fleeing);bool sprint=march && Squad.DirectedCharge;
             Vector2 heading=(Destination-From).normalized;
             clock+=dt*(sprint?19:horse?11:7);brace=Mathf.Max(0,brace-dt);
-            float alpha=Squad.Concealed?.38f:Squad.Routed?.65f:1;
+            float alpha=(Squad.Concealed && !Squad.ForestSortie?.23f:1)*Mathf.Clamp01(1-exitAge/.7f);
+            float beat=Mathf.Repeat(visualTime*2.45f,.999f);
+            contactBeat=contact.sqrMagnitude>0 && !fleeing ? Mathf.Sin(beat*Mathf.PI*2)*.24f:0;
+            if(impactActive){breakAge+=dt;if(breakAge>=1.45f)impactActive=false;}
+            float blast=impactActive?Mathf.Clamp01(breakAge/.40f):0;
+            float settle=impactActive?1-Mathf.SmoothStep(0,1,Mathf.Clamp01((breakAge-.42f)/1.03f)):0;
             int active=ModelCount(soldiers);
             for(int i=0;i<bodies.Length;i++){
                 var r=bodies[i];r.enabled=feet[i].enabled=priority[i]<active;if(!r.enabled)continue;
@@ -139,9 +165,16 @@ namespace Hexi
                 r.sprite=poses[frame];float step=march?Mathf.Sin(phase)*(sprint?.23f:horse?.10f:.042f):0;
                 var station=(Vector2)(Quaternion.Euler(0,0,facing*45)*stations[i]);
                 if(sprint)station+=heading*.42f*Vector2.Dot(station,heading);
-                r.transform.localPosition=station+new Vector2(step*dir*.4f,Mathf.Abs(step));
+                float angle=i*2.39996f;var radial=new Vector2(Mathf.Cos(angle),Mathf.Sin(angle)*.68f);
+                station+=contact*contactBeat+loose*(radial*(.8f+i%4*.4f)+new Vector2(-dir*(i%5)*.27f,0));
+                float displacement=blast*settle*(1.3f+i%6*.39f);
+                station+=radial*displacement;
+                float lift=impactActive?Mathf.Sin(blast*Mathf.PI)*(.28f+i%5*.18f):0;
+                r.transform.localRotation*=Quaternion.Euler(0,0,(i%2==0?1:-1)*displacement*15+loose*Mathf.Sin(phase)*10);
+                r.transform.localPosition=Vector2.up*lift+station+new Vector2(step*dir*.4f,Mathf.Abs(step));
                 feet[i].transform.localPosition=station+new Vector2(-.22f,-.02f);
-                r.flipX=sprint && Mathf.Abs(heading.x)>.15f?heading.x<0:red ^ (facing>=3 && facing<=5);
+                r.flipX=fleeing && routAge>.13f?!red:sprint && Mathf.Abs(heading.x)>.15f?heading.x<0:red ^ (facing>=3 && facing<=5);
+                feet[i].color=new Color(.18f,.16f,.11f,.48f*alpha);
                 float tint=.84f+.16f*((i*17)%11)/10;r.color=new Color(tint,tint,tint,alpha);
                 r.sortingOrder=1000-Mathf.RoundToInt((Position.y+station.y)*70);
             }
@@ -152,8 +185,9 @@ namespace Hexi
             banner.sortingOrder=1060-Mathf.RoundToInt(Position.y*70);banner.transform.localRotation=Quaternion.Euler(0,0,dir*(2+2*Mathf.Sin(clock*.45f)));
             banner.color=new Color(1,1,1,alpha);shadow.sortingOrder=-3800;
             health.localScale=new Vector3(2.28f*soldiers/Squad.Initial,.12f,1);morale.localScale=new Vector3(2.28f*(float)Squad.Morale/100,.12f,1);
+            morale.GetComponent<SpriteRenderer>().color=fleeing?Color.gray:steadyMorale;
             if(dust!=null && Time.unscaledDeltaTime>0){var main=dust.main;main.simulationSpeed=Mathf.Max(.01f,dt/Time.unscaledDeltaTime);}
-            if(horse && march && dt>0){dustTime+=dt;
+            if(horse && march && (!Squad.Concealed || Squad.ForestSortie) && dt>0){dustTime+=dt;
                 while(dustTime>=.045f){dustTime-=.045f;
                     for(int k=0;k<(sprint?12:6);k++){var p=new ParticleSystem.EmitParams();
                         p.position=Position-heading*Random.Range(.9f,sprint?4.4f:2.6f)+Vector2.Perpendicular(heading)*Random.Range(-1.05f,1.05f);

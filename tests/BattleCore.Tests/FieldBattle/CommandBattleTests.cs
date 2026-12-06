@@ -112,6 +112,25 @@ public class CommandBattleTests
     }
 
     [Test]
+    public void OrderedWoodlandSortieGetsExactlyTwoBoostedMovementTicks()
+    {
+        var input=Match(new[]{Unit("horse",UnitType.Cavalry)},new[]{Unit("foe",UnitType.Shield)});
+        input.Player.Stance=input.Enemy.Stance=Stance.Steady;
+        input.Woodland=new[]{new CoverPatch{Left=8,Right=12,Near=13,Far=16,SpeedFactor=.65m,AmbushTicks=8}};
+        var sim=new FieldBattleSimulation(rules,input);var rider=sim.Squads[0];
+        Assert.That(rider.Concealed,Is.True);
+        sim.Advance(new[]{new BattleCommand{Id="sortie",Tick=1,Side=BattleSide.Player,Type=CommandType.Charge,SquadId="horse",TargetSquadId="foe"}});
+        var sprint=rules.Units[(int)UnitType.Cavalry].Speed*rules.Tactics.CavalrySprint;
+        for(int i=0;i<3;i++){
+            var previous=rider.Y;var step=sim.Advance(Array.Empty<BattleCommand>());
+            Assert.That(step.Events.Count(e=>e.Type=="ForestSortie"),Is.EqualTo(i==0?1:0));
+            Assert.That(rider.ForestSortie,Is.EqualTo(i<2));
+            Assert.That(rider.Y-previous,Is.EqualTo(sprint*(i<2?rules.Tactics.AmbushSpeed:1)*(i==0?.65m:1)));
+            Assert.That(rider.Concealed,Is.False);
+        }
+    }
+
+    [Test]
     public void RingSlowsActualAdvance()
     {
         decimal Move(ArmyFormation shape){

@@ -17,7 +17,10 @@ namespace Hexi
         readonly List<Boulder> boulders=new List<Boulder>();
         readonly List<Fragment> fragments=new List<Fragment>();
         public void Scatter(Vector2 at){
-            for(int i=0;i<12;i++)fragments.Add(new Fragment{A=at+Random.insideUnitCircle*.7f,V=new Vector2(Random.Range(-2.6f,2.6f),Random.Range(2,5))});
+            for(int i=0;i<45;i++){
+                var radial=Circle(i,45)*Random.Range(2.6f,6.2f);
+                fragments.Add(new Fragment{A=at+Random.insideUnitCircle*.85f,V=radial+Vector2.up*2.5f});
+            }
         }
         public void Throw(Vector2 a,Vector2 b,int flight){boulders.Add(new Boulder{A=a,B=b,Flight=flight});}
         public void Clear(){arrows.Clear();sparks.Clear();fragments.Clear();boulders.Clear();mesh.Clear();}
@@ -30,10 +33,11 @@ namespace Hexi
                     for(int j=0;j<16;j++)Tri(p,p+Circle(j,16)*.42f,p+Circle(j+1,16)*.42f,new Color32(35,33,31,255));
                 }else{
                     float after=s.Age-s.Flight;if(after>.55f){boulders.RemoveAt(i);continue;}
-                    float radius=.35f+after*4.8f;var color=new Color32(245,208,143,(byte)(255*(1-after/.55f)));
-                    for(int j=0;j<28;j++){var a=Circle(j,28);var b=Circle(j+1,28);a.y*=.48f;b.y*=.48f;
-                        Tri(s.B+a*radius,s.B+b*radius,s.B+b*(radius+.16f),color);
-                        Tri(s.B+a*radius,s.B+b*(radius+.16f),s.B+a*(radius+.16f),color);}
+                    float radius=.35f+Mathf.Sqrt(after/.55f)*4.5f;var color=new Color32(245,208,143,(byte)(255*(1-after/.55f)));
+                    for(int j=0;j<28;j++){var a=Circle(j,28);var b=Circle(j+1,28);a.y*=.58f;b.y*=.58f;
+                        Tri(s.B+a*radius,s.B+b*radius,s.B+b*(radius+.27f),color);
+                        Tri(s.B+a*radius,s.B+b*(radius+.27f),s.B+a*(radius+.27f),color);
+                        Tri(s.B+a*radius*.78f,s.B+b*radius*.78f,s.B+b*radius*.82f,color);}
                 }
             }
             for(int i=fragments.Count-1;i>=0;i--){
@@ -86,7 +90,13 @@ namespace Hexi
         public void Animate(float dt,Dictionary<string,WarBand> bands,float time){
             Airborne=0;vertices.Clear();colors.Clear();tris.Clear();var dark=new Color32(34,35,30,255);
             for(int i=arrows.Count-1;i>=0;i--){
-                var a=arrows[i];a.Age+=dt;if(a.Age>=a.Duration){arrows.RemoveAt(i);continue;}arrows[i]=a;if(a.Age<0)continue;
+                var a=arrows[i];a.Age+=dt;if(a.Age>=a.Duration){
+                    float embedded=a.Age-a.Duration;if(embedded>=1){arrows.RemoveAt(i);continue;}
+                    arrows[i]=a;var shaft=(a.A-a.B+Vector2.up*(4*a.Height)).normalized;
+                    var edge=Vector2.Perpendicular(shaft)*.035f;
+                    Tri(a.B-edge,a.B+edge,a.B+shaft*.43f,new Color32(59,48,36,(byte)(220*Mathf.Clamp01((1-embedded)*4))));
+                    continue;
+                }arrows[i]=a;if(a.Age<0)continue;
                 Airborne++;float t=a.Age/a.Duration;var p=Vector2.Lerp(a.A,a.B,t)+Vector2.up*(4*a.Height*t*(1-t));
                 var d=(a.B-a.A+Vector2.up*(4*a.Height*(1-2*t))).normalized;var n=Vector2.Perpendicular(d);
                 // A round black point leads a tapered shaft. Both follow the tangent of the arc.

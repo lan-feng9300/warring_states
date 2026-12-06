@@ -13,6 +13,7 @@ namespace WarringStates.BattleCore.FieldBattle
                 var s = squads[i];
                 var previous = s.Target;
                 next[i] = (s.X, s.Y);
+                s.ForestSortie=false;
                 s.DirectedCharge = false;
                 s.Moved = false;
                 s.Target = null;
@@ -35,7 +36,15 @@ namespace WarringStates.BattleCore.FieldBattle
                     s.LocalUntil = Tick;
                 }
                 s.DirectedCharge = commandBattle && s.Unit==UnitType.Cavalry && local==CommandType.Charge && marked!=null && !s.AwaitingArrival;
-                if(s.DirectedCharge) speed*=rules.Tactics.CavalrySprint;
+                if(s.DirectedCharge){
+                    speed*=rules.Tactics.CavalrySprint;
+                    if(Tick==s.LocalFrom && s.Concealed){
+                        s.SortieUntil=Tick+rules.Tactics.AmbushSpeedTicks;
+                        Log("ForestSortie",s,marked,"伏骑出林");
+                    }
+                    s.ForestSortie=Tick<s.SortieUntil;
+                    if(s.ForestSortie)speed*=rules.Tactics.AmbushSpeed;
+                }
                 s.Holding = local == CommandType.Hold || (local == null && a.Stance == Stance.Steady);
                 s.FallingBack = local == CommandType.FallBack;
                 s.Flanking = s.Unit == UnitType.Cavalry && a.Stance == Stance.Flank && !s.Holding && !s.FallingBack;

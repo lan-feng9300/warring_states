@@ -27,7 +27,7 @@ namespace Hexi
         bool replaying;
         int clip;
         float reelTime;
-        const float ClipSeconds=4;
+        const float ClipSeconds=5;
         string SideName(BattleSide s)=>s==BattleSide.Player?"韩":"魏";
         string UnitName(FieldSquad s)=>s.Id==input.Player.BatteryCrewId||s.Id==input.Enemy.BatteryCrewId?"砲队":TroopNames[(int)s.Unit]+"阵";
         void Record(string title,string text,Vector2 from,Vector2 to){
@@ -71,34 +71,44 @@ namespace Hexi
         void PlayClip(){
             if(film.Count==0||finished==null)return;
             replaying=true;paused=false;reelTime=0;
-            var m=film[clip];int start=Math.Max(0,m.Tick-2);
+            var m=film[clip];bool breach=m.Title=="侧后破阵";int start=Math.Max(0,m.Tick-(breach?3:2));
             sim=new FieldBattleSimulation(rules,input);
             // Warm up the lead-in, including projectiles already in flight, on a disposable battle.
             int warm=Math.Max(0,start-rules.Tactics.StoneFlight-(int)FieldCasualties.Lifetime-2);
             while(sim.Tick<warm)sim.Advance(OrdersAt(sim.Tick+1));
-            volley.Clear();fallen.Clear();impacts.Clear();damage.Clear();stoneAim.Clear();focusUntil=0;shake=0;
+            volley.Clear();fallen.Clear();impacts.Clear();damage.Clear();stoneAim.Clear();focusUntil=0;shake=0;breakTime=-100;
             BindSimulation();visualTime=sim.Tick;slice=0;
+            warming=true;
             while(sim.Tick<start){
                 Advance();StepVisuals(0,0);
                 StepVisuals(Volley.ArrowImpactTime,Volley.ArrowImpactTime);
                 StepVisuals(1-Volley.ArrowImpactTime,1);
             }
             if(!sim.Complete)Advance();
+            if(breach && start>0){slice=.65f;StepVisuals(slice,slice);}
+            warming=false;
             resultSheet.gameObject.SetActive(false);
             if(replayStrip==null){
-                replayStrip=Panel("战地解说",canvas,130,684,1180,135,C("26312b"));
-                replayNumber=Label(replayStrip,"",23,9,875,38,18,C("c99d60"));
-                replayCaption=Label(replayStrip,"",23,46,955,70,28,C("f8e3ba"),true);
-                Button(replayStrip,"返回战报",997,40,154,51,EndClip);
+                replayStrip=Place("集锦字幕",canvas,0,0,1440,900);
+                replayStrip.anchorMin=Vector2.zero;replayStrip.anchorMax=Vector2.one;replayStrip.offsetMin=replayStrip.offsetMax=Vector2.zero;
+                var upper=Panel("上遮幅",replayStrip,0,0,1440,46,C("181c19"));
+                upper.anchorMax=new Vector2(1,1);upper.sizeDelta=new Vector2(0,46);
+                replayNumber=Label(upper,"",27,2,450,42,18,C("dec58f"));
+                var back=Button(upper,"返回战报",0,4,130,38,EndClip);
+                var br=(RectTransform)back.transform.parent;br.anchorMin=br.anchorMax=new Vector2(1,1);br.anchoredPosition=new Vector2(-151,-4);
+                var lower=Panel("下遮幅",replayStrip,0,0,1440,94,C("181c19"));
+                lower.anchorMin=Vector2.zero;lower.anchorMax=new Vector2(1,0);lower.sizeDelta=new Vector2(0,94);lower.anchoredPosition=new Vector2(0,94);
+                replayCaption=Label(lower,"",20,6,1400,80,29,C("faeccc"),true,TextAnchor.MiddleCenter);
+                replayCaption.rectTransform.anchorMax=new Vector2(1,1);replayCaption.rectTransform.sizeDelta=new Vector2(-40,80);
             }
-            replayStrip.gameObject.SetActive(true);replayNumber.text=$"战 场 集 锦　　{clip+1} / {film.Count}　　0.5×";
-            replayCaption.text=$"第 {m.Tick} 秒　{m.Comment}";
+            replayStrip.gameObject.SetActive(true);replayNumber.text=$"战 场 集 锦　/　第 {m.Tick} 秒　　 0.5 ×";
+            replayCaption.text=m.Comment;
             foreach(var b in bands.Values)b.PauseDust(false);
         }
         BattleCommand[] OrdersAt(int tick)=>orders.Where(c=>c.Tick==tick).ToArray();
         void EndClip(){
-            replaying=false;sim=finished;BindSimulation();
-            volley.Clear();fallen.Clear();impacts.Clear();damage.Clear();stoneAim.Clear();focusUntil=0;shake=0;
+            whinny.Stop();replaying=false;sim=finished;BindSimulation();
+            volley.Clear();fallen.Clear();impacts.Clear();damage.Clear();stoneAim.Clear();focusUntil=0;shake=0;breakTime=-100;
             foreach(var b in bands.Values){b.Animate(1,0,0,false);b.PauseDust(true);}
             replayStrip.gameObject.SetActive(false);resultSheet.gameObject.SetActive(true);UpdateLossNotices();FrameCamera(0);
         }

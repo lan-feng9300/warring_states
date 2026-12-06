@@ -61,6 +61,10 @@ namespace Hexi
                 var n=notices[i]=Label(lossLayer,"",0,0,155,38,22,C("8e2b22"),true,TextAnchor.MiddleCenter);
                 var outline=n.gameObject.AddComponent<Outline>();outline.effectColor=C("f1d6a9");outline.effectDistance=new Vector2(1.3f,-1.3f);
             }
+            breakBanner=Label(canvas,"侧后破阵！",0,0,1440,104,82,gold,true,TextAnchor.MiddleCenter);
+            var bannerRect=breakBanner.rectTransform;bannerRect.anchorMin=bannerRect.anchorMax=bannerRect.pivot=new Vector2(.5f,.5f);bannerRect.anchoredPosition=Vector2.zero;
+            var rim=breakBanner.gameObject.AddComponent<Outline>();rim.effectColor=C("572d25");rim.effectDistance=new Vector2(3,-3);
+            breakBanner.gameObject.SetActive(false);
             var b=Panel("战前简报",canvas,54,70,481,721,ink);briefPanel=b.gameObject;
             Panel("卷边",b,0,0,481,5,C("ba915b"));
             Label(b,"斥 候 急 报",31,22,275,37,18,gold);Panel("魏军军印",b,385,26,60,60,C("984633"));Label(b,"魏",385,24,60,63,36,paper,true,TextAnchor.MiddleCenter);
@@ -87,7 +91,7 @@ namespace Hexi
             int Total(BattleSide side)=>sim.Squads.Where(s=>s.Side==side&&!s.Routed&&s.Flight==FlightFate.None).Sum(s=>s.Soldiers);
             hanCount.text="韩　"+Total(BattleSide.Player).ToString("N0");RefreshLiveIntel();
             speedText.text=speed+"×";pauseText.text=paused?"继续":"暂停";zoomText.text=closeView?"全阵":"近观";
-            float rem=focusUntil-visualTime;focus.SetActive(rem>0);
+            float rem=focusUntil-visualTime;focus.SetActive(rem>0 && visualTime-breakTime>1.15f);
             if(rem>0){var vp=eye.WorldToViewportPoint(focusPoint);spot.SetVector("_Center",new Vector4(vp.x,vp.y,0,0));spot.SetFloat("_Strength",.66f*Mathf.Clamp01(rem*4));
                 focusText.text=caption+"！";focusText.color=Color.Lerp(C("c96b4e"),C("ffdc80"),Mathf.Clamp01(rem*2));}
         }

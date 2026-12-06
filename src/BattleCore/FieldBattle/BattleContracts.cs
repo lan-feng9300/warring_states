@@ -101,7 +101,8 @@ namespace WarringStates.BattleCore.FieldBattle
         public bool Moving => Active && Moved;
         public string? TargetId => Target?.Id;
         internal CoverPatch? CoverObjective;
-        internal int AmbushUntil = -1, CoverWindow;
+        internal int AmbushUntil = -1, CoverWindow, SortieUntil = -1;
+        public bool ForestSortie { get; internal set; }
         internal int Direction => Side == BattleSide.Player ? 1 : -1;
         internal bool IntendedMove, AwaitingArrival, Holding, FallingBack, Moved, Flanking;
         internal int LocalFrom, LocalUntil, Prepared, RunUp, NextHighlight, Controlled, TrappedDead;

@@ -46,9 +46,17 @@ namespace Hexi
         public static Vector2 GroundOffset(float forward,float side)=>new Vector2(.85f*forward+.17f*side,.7071f*(.97f*side-.20f*forward));
         public static Vector2 FieldPoint(float lateral,float depth)=>GroundOffset(depth-32,lateral-12);
 
+        bool ambushTrial,recordFrames,warming;
+        float FrameSeconds=>recordFrames?1f/30:Time.unscaledDeltaTime;
+        float breakTime=-100;
+        Vector2 breakPoint;
+        UnityEngine.UI.Text breakBanner;
+        AudioSource whinny;
         void Start(){
             Application.runInBackground=true;Application.targetFrameRate=60;UnityEngine.Random.InitState(391);
             eye=new GameObject("斜投影战场相机").AddComponent<Camera>();eye.orthographic=true;eye.transform.position=new Vector3(0,1,-30);
+            eye.gameObject.AddComponent<AudioListener>();whinny=gameObject.AddComponent<AudioSource>();
+            whinny.playOnAwake=false;whinny.clip=Resources.Load<AudioClip>("CavalryWhinny");
             eye.clearFlags=CameraClearFlags.SolidColor;eye.backgroundColor=Cutout.Ink("b6b7a8");
             font=Font.CreateDynamicFontFromOSFont(new[]{"PingFang SC","Heiti SC","Microsoft YaHei","Arial"},24);
             serif=Font.CreateDynamicFontFromOSFont(new[]{"Songti SC","STSong","PingFang SC","Arial"},36);
@@ -59,6 +67,8 @@ namespace Hexi
             rules.Units[(int)UnitType.Archer].Range=(decimal)data["ArcherRange"];
             input=new BattleInputSnapshot{BattleId="河西秋原",RulesVersion=rules.Version,Seed=(uint)data["Seed"],
                 Player=Army(true),Enemy=Army(false),Woodland=data["Woodland"].ToObject<CoverPatch[]>()};
+            ambushTrial=captureDir!=null && Array.IndexOf(args,"--ambush-film")>=0;
+            if(ambushTrial)SetTrialArmies();
             sim=new FieldBattleSimulation(rules,input);new AutumnPlain().Build(transform,input.Woodland);volley=new Volley(transform);
             var blur=Cutout.Haze();fallen=new FieldCasualties(transform,blur);var mist=new Material(Shader.Find("Sprites/Default"));mist.mainTexture=blur.texture;
             var sprites=new Dictionary<(UnitType,bool),Sprite[]>();var flags=new[]{Cutout.Flag(false),Cutout.Flag(true)};var engine=Cutout.Catapult();
@@ -68,7 +78,7 @@ namespace Hexi
                 if(s.Id==input.Player.BatteryCrewId||s.Id==input.Enemy.BatteryCrewId)bands[s.Id].EquipBattery(engine);
             }
             CreateUI();Brief();FrameCamera(0);
-            if(captureDir!=null)StartCoroutine(CaptureRun());
+            if(captureDir!=null)StartCoroutine(ambushTrial?CaptureAmbushFilm():CaptureRun());
         }
         ArmyInput Army(bool han){
             var rows=(JArray)data[han?"Han":"Wei"];var prefix=han?"H":"W";
@@ -117,11 +127,9 @@ namespace Hexi
                 var s=b.Squad;b.From=b.Position;b.Destination=FieldPoint((float)s.X,(float)s.Y);
                 int lost=strength[s.Id]-s.Soldiers;strength[s.Id]=s.Soldiers;
                 if(lost>=rules.Tactics.HeavyLoss)Record("阵线重创",$"{SideName(s.Side)}军{UnitName(s)}一息折损 {lost} 人。",b.Destination,b.Destination);
-                if(lost<=0)continue;
-
-                var contact=bands.Values.FirstOrDefault(v=>v.Squad.Active && v.Squad.Side!=s.Side &&
-                    Math.Abs(v.Squad.X-s.X)<=2*rules.Tactics.HalfWidth+.25m && Math.Abs(v.Squad.Y-s.Y)<=2*rules.Tactics.HalfDepth+.25m);
-                if(contact!=null)volley.Clash((b.Position+contact.Position)*.5f+Vector2.up*.7f);
+                var contact=s.Active?bands.Values.FirstOrDefault(v=>v.Squad.Active && !v.Squad.Concealed && !s.Concealed && v.Squad.Side!=s.Side &&
+                    Math.Abs(v.Squad.X-s.X)<=2*rules.Tactics.HalfWidth+.25m && Math.Abs(v.Squad.Y-s.Y)<=2*rules.Tactics.HalfDepth+.25m):null;
+                b.SetContact(contact==null?Vector2.zero:FieldPoint((float)contact.Squad.X,(float)contact.Squad.Y)-b.Destination);
             }
             foreach(var hit in sim.LastImpacts){
                 float delay=hit.Kind==ImpactKind.Arrow?Volley.ArrowImpactTime:0;
@@ -129,6 +137,10 @@ namespace Hexi
             }
             foreach(var e in result.Events){
                 if(e.SourceSquadId==null || !bands.TryGetValue(e.SourceSquadId,out var b))continue;
+                if(e.Type=="ForestSortie" && !warming){
+                    whinny.pitch=replaying?.9f:1f;whinny.Play();
+                    if(recordFrames)Debug.Log($"SORTIE_AUDIO reel={reelTime:F4}");
+                }
                 if(e.Type=="ArrowVolley" && bands.TryGetValue(e.TargetSquadId,out var arrowTarget)){
                     bool enhanced=result.Events.Any(h=>h.Type=="Archer"&&h.SourceSquadId==b.Squad.Id);
                     volley.Fire(b.Destination,arrowTarget.Destination,enhanced);
@@ -140,7 +152,7 @@ namespace Hexi
                 }
                 if(e.Type=="StoneImpact" && stoneAim.TryGetValue(b.Squad.Id,out var impacts) && impacts.Count>0){
                     var ground=impacts.Dequeue();
-                    shake=.22f;volley.Clash(ground);
+                    shake=Mathf.Max(shake,.57f);volley.Clash(ground);
                     Record("砲石落阵",$"{SideName(b.Squad.Side)}军投石车砲石落地，尘环震开。",b.Destination,ground);
                 }
                 if(e.Type=="CavalryContact" && bands.TryGetValue(e.TargetSquadId,out var struck)){
@@ -154,18 +166,26 @@ namespace Hexi
                 if(e.Type=="ChargeBlocked")Record("拒马拦截",$"{SideName(b.Squad.Side)}军枪列迎住正面骑阵。",b.Destination,b.Destination);
                 string title=e.Type switch{"Archer"=>"万箭齐发","Spear"=>"拒马反击","Cavalry"=>"侧后破阵","Shield"=>"重步压阵",_=>null};
                 if(e.Type=="ChargeBlocked"||e.Type=="Spear")b.Brace();if(title==null)continue;
-                caption=title;focusPoint=b.Position;if(e.TargetSquadId!=null && bands.TryGetValue(e.TargetSquadId,out var f))focusPoint=f.Destination+Vector2.up*.8f;
-                if(e.Type=="Cavalry")volley.Scatter(focusPoint);
+                caption=title;focusPoint=b.Position;bands.TryGetValue(e.TargetSquadId??"",out var f);if(f!=null)focusPoint=f.Destination+Vector2.up*.8f;
+                if(e.Type=="Cavalry" && f!=null){
+                    breakTime=visualTime;breakPoint=f.Destination+Vector2.up*.65f;
+                    f.BreakRanks();volley.Scatter(breakPoint);shake=.8f;
+                    breakBanner.text=f.Squad.Routed?"侧后破阵！敌阵溃散":"侧后破阵！";
+                    if(b.Squad.Side==BattleSide.Enemy && f.Squad.Routed)breakBanner.text="侧后破阵！我阵溃散";
+                }
                 string command=b.Squad.Side==BattleSide.Player?input.Player.CommanderId:input.Enemy.CommanderId;
                 string foe=bands.TryGetValue(e.TargetSquadId??"",out var hit)?UnitName(hit.Squad):"敌阵";
                 Record(title,$"{command}所部{UnitName(b.Squad)}{(e.Reason=="林地伏骑侧后突袭"?"冲出林地，":"，")}{title}，直取敌方{foe}。",b.Destination,focusPoint);
-                focusUntil=visualTime+1.15f;shake=.11f;lastEvent.text=$"第 {sim.Tick} 秒   {(b.Squad.Side==BattleSide.Player?"韩军":"魏军")} · {title}";
+                focusUntil=visualTime+1.15f;shake=Mathf.Max(shake,.11f);lastEvent.text=$"第 {sim.Tick} 秒   {(b.Squad.Side==BattleSide.Player?"韩军":"魏军")} · {title}";
             }
             if(sim.Complete && !replaying)ShowResult();
         }
         void StepVisuals(float dt,float progress){
             visualTime+=dt;
-            foreach(var band in bands.Values)band.Animate(progress,dt,visualTime,started&&!sim.Complete);
+            foreach(var band in bands.Values){
+                band.Animate(progress,dt,visualTime,started&&!sim.Complete);
+                if(band.SparkAtContact(dt,out var spot))volley.Clash(spot);
+            }
             fallen.Advance(dt);
             for(int i=0;i<impacts.Count;){
                 var next=impacts[i];
@@ -182,8 +202,8 @@ namespace Hexi
             if(finished!=null&&!replaying)return;
             if(!replaying && Input.GetKeyDown(KeyCode.Space)){if(!started)Begin();else TogglePause();}
             if(Input.GetKeyDown(KeyCode.Z))closeView=!closeView;
-            if(replaying){reelTime+=Time.unscaledDeltaTime;if(reelTime>=ClipSeconds){EndClip();FrameCamera(0);return;}}
-            float dt=replaying?.5f*Time.unscaledDeltaTime:paused?0:Mathf.Min(Time.unscaledDeltaTime,.1f)*speed;
+            if(replaying){reelTime+=FrameSeconds;if(reelTime>=ClipSeconds){EndClip();FrameCamera(0);return;}}
+            float dt=replaying?.5f*FrameSeconds:paused?0:Mathf.Min(Time.unscaledDeltaTime,.1f)*speed;
             if(started){
                 float remaining=dt;
                 while(remaining>0 && !sim.Complete){
@@ -201,9 +221,30 @@ namespace Hexi
             if(!started)size*=1.03f;
             eye.orthographicSize=size;
             float x=!started?4f:0;var pos=new Vector3(x,2,-30);
-            if(shake>0){pos+=(Vector3)UnityEngine.Random.insideUnitCircle*shake;shake=Mathf.Max(0,shake-dt*.4f);}
             if(preparing){eye.orthographicSize=Mathf.Max(12.8f,20.5f/eye.aspect);pos=new Vector3(-16,2,-30);}
-            if(replaying){eye.orthographicSize=size*.62f;var center=Vector2.Lerp(film[clip].Source,film[clip].Target,.77f);pos=new Vector3(center.x,center.y+.6f,-30);}
+            if(replaying){
+                float blend=Mathf.SmoothStep(0,1,Mathf.Clamp01(reelTime/1.35f));
+                Vector2 center=Vector2.Lerp(film[clip].Source,film[clip].Target,.72f);
+                pos=Vector3.Lerp(pos,new Vector3(center.x,center.y+1,-30),blend);
+                eye.orthographicSize=Mathf.Lerp(size,size*.57f,blend);
+            }
+            float age=visualTime-breakTime;
+            float punch=Mathf.SmoothStep(0,1,Mathf.Clamp01(age/.20f))*(1-Mathf.SmoothStep(0,1,Mathf.Clamp01((age-.86f)/.64f)));
+            if(started && (finished==null || replaying) && punch>0){
+                pos=Vector3.Lerp(pos,new Vector3(breakPoint.x,breakPoint.y+.75f,-30),punch);
+                eye.orthographicSize=Mathf.Lerp(eye.orthographicSize,size*.41f,punch);
+            }
+            bool banner=started && (finished==null || replaying) && age>=.02f && age<1.12f;
+            breakBanner.gameObject.SetActive(banner);
+            if(banner){
+                float opacity=Mathf.Clamp01(age*12)*Mathf.Clamp01((1.12f-age)*5);
+                breakBanner.color=new Color(1,.84f,.46f,opacity);
+                breakBanner.transform.localScale=Vector3.one*(1+.15f*Mathf.Exp(-age*9));
+            }
+            if(shake>0 && (!paused || replaying)){
+                pos+=new Vector3(Mathf.Sin(visualTime*79),Mathf.Sin(visualTime*113),0)*shake;
+                shake=Mathf.Max(0,shake-dt*1.65f);
+            }
             eye.transform.position=pos;
         }
         void TogglePause(){paused=!paused;foreach(var b in bands.Values)b.PauseDust(paused);}
