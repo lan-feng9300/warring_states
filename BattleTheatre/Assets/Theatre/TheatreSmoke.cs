@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json;
 using UnityEngine;
@@ -9,8 +10,22 @@ using WarringStates.BattleCore.FieldBattle;
 
 namespace Hexi
 {
+    // Drive the player's mouse input module so occluded or off-screen buttons fail the test.
+    public sealed class TheatreSmokeMouse : BaseInput
+    {
+        public Vector2 Position;
+        public bool Down,Up;
+        public override Vector2 mousePosition=>Position;
+        public override bool mousePresent=>true;
+        public override int touchCount=>0;
+        public override bool GetMouseButtonDown(int button)=>button==0 && Down;
+        public override bool GetMouseButtonUp(int button)=>button==0 && Up;
+        public override bool GetMouseButton(int button)=>button==0 && Down;
+    }
+
     public sealed partial class Theatre
     {
+        TheatreSmokeMouse smokeMouse;
         static void Check(bool ok,string step){
             if(ok)return;
             Debug.LogError("Theatre smoke failed: "+step);Application.Quit(2);throw new InvalidOperationException(step);
@@ -20,8 +35,25 @@ namespace Hexi
             Click(button);
         }
         void Click(Button button){
-            var evt=new PointerEventData(EventSystem.current){button=PointerEventData.InputButton.Left};
-            ExecuteEvents.Execute(button.gameObject,evt,ExecuteEvents.pointerClickHandler);
+            Canvas.ForceUpdateCanvases();
+            var rt=(RectTransform)button.transform;
+            var module=EventSystem.current.GetComponent<StandaloneInputModule>();
+            smokeMouse.Position=RectTransformUtility.WorldToScreenPoint(null,rt.TransformPoint(rt.rect.center));
+            var point=smokeMouse.Position;
+            Check(point.x>=0 && point.x<Screen.width && point.y>=0 && point.y<Screen.height,"button outside window: "+button.name);
+            var ray=new PointerEventData(EventSystem.current){position=point};
+            var hits=new List<RaycastResult>();
+            EventSystem.current.RaycastAll(ray,hits);
+            var top=hits.Count>0?hits[0].gameObject:null;
+            Check(top!=null && top.GetComponentInParent<Button>()==button,
+                $"{button.name} at {point} in {Screen.width}x{Screen.height} hit {top?.name??"nothing"} (depth {button.targetGraphic.depth}, relative {Display.RelativeMouseAt(point)})");
+            bool delivered=false;
+            void OnClick()=>delivered=true;
+            button.onClick.AddListener(OnClick);
+            smokeMouse.Down=true;module.Process();smokeMouse.Down=false;
+            smokeMouse.Up=true;module.Process();smokeMouse.Up=false;
+            button.onClick.RemoveListener(OnClick);
+            Check(delivered,"mouse release missed "+button.name);
         }
         void Drag(GameObject handle,Vector2 to){
             var e=new PointerEventData(EventSystem.current){position=RectTransformUtility.WorldToScreenPoint(null,handle.transform.position)};
@@ -30,10 +62,21 @@ namespace Hexi
         }
         IEnumerator CaptureRun(){
             yield return new WaitForSecondsRealtime(.6f);
+            var events=EventSystem.current;
+            smokeMouse=events.gameObject.AddComponent<TheatreSmokeMouse>();
+            events.GetComponent<StandaloneInputModule>().inputOverride=smokeMouse;
+            if(Environment.GetCommandLineArgs().Contains("--theatre-quickstart")){
+                Press(briefPanel.transform,"点兵布阵   →");yield return new WaitForEndOfFrame();
+                Check(preparing && chosenShape==ArmyFormation.CraneWing,"deployment has a starting formation");
+                Press(deploymentPanel,"鸣鼓开战");yield return new WaitForSecondsRealtime(1.2f);
+                Check(started && !preparing && hud.activeSelf && sim.Tick>=2,"default mouse click starts a running battle");
+                Debug.Log($"THEATRE_QUICKSTART resolution={Screen.width}x{Screen.height} formation={input.Player.Shape} tick={sim.Tick}");
+                Application.Quit(0);yield break;
+            }
             Press(briefPanel.transform,"更换军师");Check(!scouted && !ambush.text.Contains("一千"),"concealed reserve");
             Press(briefPanel.transform,"更换军师");yield return Capture("01-敌情简报");shotBrief=true;
-            Press(briefPanel.transform,"点兵布阵   →");yield return null;
-            Press(deploymentPanel,"鸣鼓开战");Check(!started,"formation required");
+            Press(briefPanel.transform,"点兵布阵   →");yield return new WaitForEndOfFrame();
+            Press(deploymentPanel,"方圆阵");Check(chosenShape==ArmyFormation.Ring,"change preset");
             Press(deploymentPanel,"鹤翼阵");Press(deploymentPanel,"减编");
             Click(cards[1].transform.parent.GetComponent<Button>());Press(deploymentPanel,"增编");
             var dest=RectTransformUtility.WorldToScreenPoint(null,cells[0,2].TransformPoint(cells[0,2].rect.center));
@@ -43,8 +86,8 @@ namespace Hexi
             Check(draft[0].Column==0&&draft[0].Row==2&&draft[0].FacingOctant==1,"drop and facing");
             Check(draft.Sum(s=>s.Soldiers)==stock.Limit,"muster limit");
             yield return null;yield return Capture("04-战前布阵");
-            Press(deploymentPanel,"鸣鼓开战");Check(started,"start from valid plan");
-            Press(hud.transform,"打开军令");Press(orderPanel,"坚守");
+            Press(deploymentPanel,"鸣鼓开战");Check(started,"start from valid plan");yield return new WaitForEndOfFrame();
+            Press(hud.transform,"打开军令");yield return new WaitForEndOfFrame();Press(orderPanel,"坚守");
             bool siege=false;speed=2;
             while(!sim.Complete){
                 yield return null;
@@ -64,9 +107,10 @@ namespace Hexi
             Press(resultSheet,"查看集锦");yield return new WaitForSecondsRealtime(2.45f);
             yield return Capture("07-慢动作集锦");
             while(replaying)yield return null;
+            yield return new WaitForEndOfFrame();
             Check(JsonConvert.SerializeObject(sim.Report())==outcome,"replay did not alter report");
             Press(resultSheet,switchList.text);Press(resultSheet,"下一条");Press(resultSheet,"查看集锦");
-            yield return null;Press(replayStrip,"返回战报");
+            yield return new WaitForEndOfFrame();Press(replayStrip,"返回战报");
             bool unchanged=JsonConvert.SerializeObject(sim.Report())==outcome;
             Debug.Log($"THEATRE_COMPLETE briefing={shotBrief} dragAndHeading=true orderCount={orders.Count} formation={chosenShape} siege={siege} battlefield={shotFight} highlight={shotHighlight} moments={film.Count} resultUnchanged={unchanged} elapsed={sim.Tick}");
             Application.Quit(unchanged&&siege&&shotFight&&shotHighlight?0:2);

@@ -30,7 +30,7 @@ namespace Hexi
         }
         void CreateUI(){
             var c=new GameObject("临阵军幕",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler),typeof(GraphicRaycaster));canvas=c.GetComponent<RectTransform>();
-            c.GetComponent<Canvas>().renderMode=RenderMode.ScreenSpaceOverlay;var sc=c.GetComponent<CanvasScaler>();sc.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;sc.referenceResolution=new Vector2(1440,900);sc.matchWidthOrHeight=Screen.width/(float)Screen.height<1.6f?0:1;
+            c.GetComponent<Canvas>().renderMode=RenderMode.ScreenSpaceOverlay;var sc=c.GetComponent<CanvasScaler>();sc.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;sc.referenceResolution=new Vector2(1440,900);sc.screenMatchMode=CanvasScaler.ScreenMatchMode.Expand;
             new GameObject("战场输入",typeof(EventSystem),typeof(StandaloneInputModule));
             var ink=C("252d29");var gold=C("d9b175");var paper=C("f3e4bf");var muted=C("c4c5aa");
             var h=Place("临战",canvas,0,0,1440,900);hud=h.gameObject;

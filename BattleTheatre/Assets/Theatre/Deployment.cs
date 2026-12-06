@@ -24,7 +24,7 @@ namespace Hexi
         RectTransform deploymentPanel,headingHandle;
         RectTransform[,] cells=new RectTransform[6,4];
         Text[] cards,shapeButtons;
-        Text stockText,shapeNote,deployMessage,headingText;
+        Text stockText,shapeNote,deployMessage,headingText,startStatus;
         SquadFixture[] draft;
         MusterStock stock;
         static readonly string[] TroopNames={"枪","盾","弓","骑"};
@@ -45,14 +45,15 @@ namespace Hexi
         void OpenDeployment(){
             if(started||preparing)return;
             preparing=true;briefPanel.SetActive(false);
-            draft=input.Player.Squads;stock=input.Player.Stock;chosenShape=ArmyFormation.None;
+            draft=input.Player.Squads;stock=input.Player.Stock;
             deploymentPanel=Place("战前布阵",canvas,0,0,1440,900);var p=deploymentPanel;
             var ink=C("27332e");var gold=C("dfbd80");var cream=C("f8e9cb");
             var head=Panel("阵法选择",p,0,0,1440,100,ink);
             Label(head,"战前布阵",24,13,195,60,34,cream,true);
             shapeButtons=new Text[4];
             for(int i=1;i<=3;i++){var shape=(ArmyFormation)i;shapeButtons[i]=Button(head,ShapeNames[i],220+i*124-124,17,114,48,()=>SelectShape(shape));}
-            shapeNote=Label(head,"",612,12,550,60,20,gold);
+            shapeNote=Label(head,"",612,12,405,60,20,gold);
+            startStatus=Label(head,"",1015,10,194,72,19,cream,false,TextAnchor.MiddleCenter);
             Button(head,"鸣鼓开战",1218,21,190,50,Begin,true);
             var board=Panel("编制与库存",p,1004,118,404,248,ink);
             Label(board,"韩军兵籍",20,12,200,42,25,cream,true);stockText=Label(board,"",20,57,365,117,19,cream);
@@ -79,7 +80,8 @@ namespace Hexi
             headingHandle.GetComponent<Image>().color=C("ad8343");
             var drag=headingHandle.gameObject.AddComponent<FieldDrag>();
             drag.Move=DragFacing;drag.End=DragFacing;
-            RefreshDeployment();PositionCells();
+            head.SetAsLastSibling();
+            SelectShape(ArmyFormation.CraneWing);
         }
         void SelectShape(ArmyFormation shape){
             var arrangement=data["ShapeDeployments"][shape.ToString()];
@@ -142,7 +144,14 @@ namespace Hexi
         }
         void RefreshDeployment(){
             var s=draft[chosenCard];shapeNote.text=ShapeEffect();
-            for(int i=1;i<=3;i++)shapeButtons[i].color=(int)chosenShape==i?C("ffe395"):C("d0cbb7");
+            for(int i=1;i<=3;i++){
+                bool selected=(int)chosenShape==i;
+                shapeButtons[i].color=selected?C("ffe395"):C("d0cbb7");
+                shapeButtons[i].transform.parent.GetComponent<Image>().color=selected?C("795436"):C("3b443c");
+            }
+            string blocked=StartBlocker();
+            startStatus.text=blocked??("出战阵法 · "+ShapeNames[(int)chosenShape]);
+            startStatus.color=blocked==null?C("f8e9cb"):C("ffbd91");
             for(int i=0;i<draft.Length;i++){var t=draft[i];cards[i].text=Troop(t)+"   "+t.Soldiers+"\n"+Zone(t.Column,t.Row);
                 cards[i].transform.parent.GetComponent<Image>().color=i==chosenCard?C("825036"):C("394b43");
                 var band=bands[t.Id];band.Preview(t.FacingOctant,t.Soldiers);band.Position=band.From=band.Destination=FieldPoint((float)((t.Column+.5m)*rules.Deployment.Cell),(float)(rules.Deployment.RearInset+t.Row*rules.Deployment.Cell));
@@ -153,12 +162,18 @@ namespace Hexi
             stockText.text=$"出战 {draft.Sum(u=>u.Soldiers):N0} / {stock.Limit:N0}\n"+string.Join("　",Enumerable.Range(0,4).Select(i=>TroopNames[i]+"余"+(stock.Available[i]-draft.Where(u=>(int)u.Unit==i).Sum(u=>u.Soldiers))))+$"\n选中：{Troop(s)}　{s.Soldiers} 人　同兵种占比 {(total==0?0:100m*same/total):0}%";
             PositionCells();
         }
+        string StartBlocker(){
+            if(chosenShape==ArmyFormation.None)return "请先选择阵法";
+            if(!draft.Any(s=>s.Soldiers>0))return "请至少编入一队";
+            if(!stock.Allows(draft))return "编制超过兵籍上限";
+            if(!draft.Any(s=>s.Soldiers>0&&!IsReserveCell(s)))return "请部署一支首发编队";
+            return null;
+        }
         bool LockDeployment(){
             if(!preparing){OpenDeployment();return false;}
-            if(chosenShape==ArmyFormation.None || draft.Sum(s=>s.Soldiers)==0 || !stock.Allows(draft)){
-                deployMessage.text="请选定阵法并至少编入一队。";return false;}
+            var reason=StartBlocker();
+            if(reason!=null){deployMessage.text=startStatus.text=reason;return false;}
             var force=draft.Where(s=>s.Soldiers>0).ToArray();
-            if(force.All(IsReserveCell)){deployMessage.text="至少需要一支首发编队。";return false;}
             foreach(var s in force)s.Role=IsReserveCell(s)?SquadRole.Reserve:SquadRole.Frontline;
             input.Player.Squads=force;input.Player.Shape=chosenShape;
             if(!force.Any(s=>s.Id==input.Player.BatteryCrewId))input.Player.BatteryCrewId=null;
