@@ -40,6 +40,7 @@ namespace Hexi
             Label(top,"河西秋原",83,8,240,57,37,paper,true);Label(top,"野 战",255,26,95,31,17,gold);
             clock=Label(top,"",568,13,304,49,25,paper,false,TextAnchor.MiddleCenter);
             Label(top,"魏",1348,16,55,43,29,C("df8c68"),true,TextAnchor.MiddleCenter);
+            Button(top,"敌情",973,18,110,43,ToggleIntel);
             weiCount=Label(top,"",1130,17,210,42,21,paper,false,TextAnchor.MiddleRight);
             Panel("细金边",top,0,76,1440,2,C("b49767"));
             var bottom=Panel("军令台",h,0,818,1440,82,ink);
@@ -65,27 +66,26 @@ namespace Hexi
             Label(b,"斥 候 急 报",31,22,275,37,18,gold);Panel("魏军军印",b,385,26,60,60,C("984633"));Label(b,"魏",385,24,60,63,36,paper,true,TextAnchor.MiddleCenter);
             Label(b,"河西秋原",28,68,392,86,56,paper,true);Label(b,"韩军六千迎击魏军骑阵",32,150,419,40,22,muted);
             Panel("分隔",b,32,206,414,1,C("66715d"));Label(b,"敌军兵势",32,221,414,42,25,paper,true);
-            briefCount=Label(b,"",32,267,424,36,19,muted);composition=Label(b,"",32,310,425,84,25,gold);
+            briefCount=Label(b,"",32,267,424,36,19,muted);composition=Label(b,"",32,307,425,93,19,gold);
             briefDetail=Label(b,"",32,404,421,44,24,paper,true);
             scout=Label(b,"",32,476,414,35,18,muted);ambush=Label(b,"",32,517,414,70,22,paper);
             Button(b,"更换军师",32,628,154,55,()=>{scouted=!scouted;Brief();});Button(b,"点兵布阵   →",200,628,245,55,OpenDeployment,true);
         }
         void Brief(){
             hud.SetActive(false);briefPanel.SetActive(true);
-            int wisdom=scouted?(int)data["Strategy"]:52;bool reveal=wisdom>=(int)data["RevealAt"];
-            var known=input.Enemy.Squads.Where(s=>reveal||s.Id!=(string)data["HiddenId"]).ToArray();int total=known.Sum(s=>s.Soldiers);
-            briefCount.text=(reveal?"核实兵力　":"已探明兵力　")+total.ToString("N0")+" 人";
-            string[] type={"枪","盾","弓","骑"};composition.text=string.Join("　",known.GroupBy(s=>s.Unit).OrderByDescending(g=>g.Key)
-                .Select(g=>type[(int)g.Key]+" "+(100m*g.Sum(s=>s.Soldiers)/total).ToString("0")+"%"));
+            var known=ScoutedCounts();int total=known.Sum();
+            briefCount.text=(AmbushKnown?"核实兵力　":"已探明兵力　")+total.ToString("N0")+" 人";
+            string Row(int i)=>$"{IntelNames[i]} {known[i]:N0}（{Share(known[i],total)}）";
+            composition.text=Row(3)+"　"+Row(2)+"\n"+Row(1)+"　"+Row(0)+"\n"+Row(4);
             briefDetail.text="阵法   "+data["Formation"]+"       主将   "+data["Personality"];
-            scout.text="随军军师　·　谋略 "+wisdom;
-            ambush.text=reveal?"已识破伏兵：后阵尚有一千魏骑待命。":"斥候未探明魏军后阵。";
+            scout.text="随军军师　·　谋略 "+Wisdom;
+            ambush.text=AmbushKnown?"已识破伏兵：后阵尚有一千魏骑待命。":"斥候未探明魏军后阵。";
         }
         void UpdateHud(){
             if(!started||finished!=null)return;RefreshOrders();
             clock.text=$"{sim.Tick/60:00} : {sim.Tick%60:00}    "+(sim.Complete?"终局":paused?"暂停":"交战");
             int Total(BattleSide side)=>sim.Squads.Where(s=>s.Side==side&&!s.Routed&&s.Flight==FlightFate.None).Sum(s=>s.Soldiers);
-            hanCount.text="韩　"+Total(BattleSide.Player).ToString("N0");weiCount.text=Total(BattleSide.Enemy).ToString("N0")+"　人";
+            hanCount.text="韩　"+Total(BattleSide.Player).ToString("N0");RefreshLiveIntel();
             speedText.text=speed+"×";pauseText.text=paused?"继续":"暂停";zoomText.text=closeView?"全阵":"近观";
             float rem=focusUntil-visualTime;focus.SetActive(rem>0);
             if(rem>0){var vp=eye.WorldToViewportPoint(focusPoint);spot.SetVector("_Center",new Vector4(vp.x,vp.y,0,0));spot.SetFloat("_Strength",.66f*Mathf.Clamp01(rem*4));

@@ -66,7 +66,9 @@ namespace Hexi
             smokeMouse=events.gameObject.AddComponent<TheatreSmokeMouse>();
             events.GetComponent<StandaloneInputModule>().inputOverride=smokeMouse;
             if(Environment.GetCommandLineArgs().Contains("--theatre-quickstart")){
+                Press(briefPanel.transform,"更换军师");
                 Press(briefPanel.transform,"点兵布阵   →");yield return new WaitForEndOfFrame();
+                Check(intelTotals.text.Contains("9,000") && enemyNumbers[3].text=="3,000" && intelTitle.text.Contains("已探明"),"unseen cavalry excluded from deployment");
                 Check(preparing && chosenShape==ArmyFormation.CraneWing,"deployment has a starting formation");
                 Press(deploymentPanel,"鸣鼓开战");yield return new WaitForSecondsRealtime(1.2f);
                 Check(started && !preparing && hud.activeSelf && sim.Tick>=2,"default mouse click starts a running battle");
@@ -76,9 +78,12 @@ namespace Hexi
             Press(briefPanel.transform,"更换军师");Check(!scouted && !ambush.text.Contains("一千"),"concealed reserve");
             Press(briefPanel.transform,"更换军师");yield return Capture("01-敌情简报");shotBrief=true;
             Press(briefPanel.transform,"点兵布阵   →");yield return new WaitForEndOfFrame();
+            Check(intelTotals.text.Contains("10,000") && enemyNumbers[2].text=="3,900" && enemyShares[2].text=="39%" &&
+                enemyNumbers[3].text=="4,000" && enemyNumbers[4].text=="100" && ownNumbers[1].text=="2,550","scouted comparison counts artillery separately");
             Press(deploymentPanel,"方圆阵");Check(chosenShape==ArmyFormation.Ring,"change preset");
             Press(deploymentPanel,"鹤翼阵");Press(deploymentPanel,"减编");
             Click(cards[1].transform.parent.GetComponent<Button>());Press(deploymentPanel,"增编");
+            Check(ownNumbers[1].text=="2,650" && enemyNumbers[2].text=="3,900" && selectedDoctrine.text.Contains("50%"),"comparison follows muster and selected unit");
             var dest=RectTransformUtility.WorldToScreenPoint(null,cells[0,2].TransformPoint(cells[0,2].rect.center));
             Drag(cards[0].transform.parent.gameObject,dest);
             var origin=eye.WorldToScreenPoint(bands[draft[0].Id].Position);
@@ -87,6 +92,10 @@ namespace Hexi
             Check(draft.Sum(s=>s.Soldiers)==stock.Limit,"muster limit");
             yield return null;yield return Capture("04-战前布阵");
             Press(deploymentPanel,"鸣鼓开战");Check(started,"start from valid plan");yield return new WaitForEndOfFrame();
+            Press(hud.transform,"敌情");yield return new WaitForEndOfFrame();
+            Check(intelTitle.text.Contains("在场可见") && intelPanel.gameObject.activeInHierarchy &&
+                enemyNumbers.Sum(n=>int.Parse(n.text,System.Globalization.NumberStyles.AllowThousands))==VisibleEnemy().Sum(s=>s.Soldiers),"live visible force matches targetable squads");
+            Press(hud.transform,"敌情");
             Press(hud.transform,"打开军令");yield return new WaitForEndOfFrame();Press(orderPanel,"坚守");
             bool siege=false,arrowLoss=false,stoneLoss=false;speed=2;
             while(!sim.Complete){

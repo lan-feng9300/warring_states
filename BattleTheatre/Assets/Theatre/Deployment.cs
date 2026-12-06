@@ -55,12 +55,14 @@ namespace Hexi
             shapeNote=Label(head,"",612,12,405,60,20,gold);
             startStatus=Label(head,"",1015,10,194,72,19,cream,false,TextAnchor.MiddleCenter);
             Button(head,"鸣鼓开战",1218,21,190,50,Begin,true);
-            var board=Panel("编制与库存",p,1004,118,404,248,ink);
+            BuildIntelPanel(p);
+            var board=Panel("编制与库存",p,1004,495,404,248,ink);
             Label(board,"韩军兵籍",20,12,200,42,25,cream,true);stockText=Label(board,"",20,57,365,117,19,cream);
             Button(board,"减编",20,183,100,42,()=>ResizeCard(-1));Button(board,"增编",129,183,100,42,()=>ResizeCard(1));
             Button(board,"投入后备",237,183,146,42,()=>SendBack());
             var tray=Panel("编队牌",p,0,755,1440,145,ink);
-            deployMessage=Label(tray,"拖动兵牌至阵位，拖动金色箭头设置朝向。",25,5,1380,37,17,gold);
+            deployMessage=Label(tray,"拖动兵牌至阵位，拖动金色箭头设置朝向。",25,5,667,37,17,gold);
+            selectedDoctrine=Label(tray,"",676,5,734,37,19,cream,false,TextAnchor.MiddleRight);
             cards=new Text[draft.Length];
             for(int i=0;i<draft.Length;i++){
                 int index=i;
@@ -158,6 +160,8 @@ namespace Hexi
                 band.Root.transform.position=band.Position;
             }
             int total=draft.Sum(u=>u.Soldiers);
+            RefreshIntel(ScoutedCounts(),MusterCounts(draft,input.Player.BatteryCrewId),false);
+            selectedDoctrine.text=Doctrine(Category(s.Id,s.Unit,input.Player.BatteryCrewId));
             int same=draft.Where(u=>u.Unit==s.Unit).Sum(u=>u.Soldiers);
             stockText.text=$"出战 {draft.Sum(u=>u.Soldiers):N0} / {stock.Limit:N0}\n"+string.Join("　",Enumerable.Range(0,4).Select(i=>TroopNames[i]+"余"+(stock.Available[i]-draft.Where(u=>(int)u.Unit==i).Sum(u=>u.Soldiers))))+$"\n选中：{Troop(s)}　{s.Soldiers} 人　同兵种占比 {(total==0?0:100m*same/total):0}%";
             PositionCells();
@@ -180,6 +184,7 @@ namespace Hexi
             input.CommandBattle=true;sim=new FieldBattleSimulation(rules,input);
             foreach(var id in bands.Keys.Where(id=>sim.Squads.All(s=>s.Id!=id)).ToArray()){bands[id].Root.SetActive(false);bands.Remove(id);}
             BindSimulation();
+            intelPanel.SetParent(hud.transform,false);intelPanel.gameObject.SetActive(false);
             deploymentPanel.gameObject.SetActive(false);preparing=false;return true;
         }
         void BindSimulation(){
