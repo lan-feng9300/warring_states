@@ -25,7 +25,21 @@ namespace Hexi
         }
         readonly Dictionary<string,WarBand> bands=new Dictionary<string,WarBand>();
         readonly Dictionary<string,int> strength=new Dictionary<string,int>();
-        readonly List<(string message,Vector2 position,float until)> damage=new List<(string,Vector2,float)>();
+        struct LossNotice {
+            public int Tick,Lost;
+            public ImpactKind Kind;
+            public string Target;
+            public Vector2 Position;
+            public float Until;
+        }
+        readonly List<LossNotice> damage=new List<LossNotice>();
+        void NotifyLoss(FieldImpact hit,Vector2 position){
+            int existing=damage.FindIndex(n=>n.Tick==sim.Tick && n.Kind==hit.Kind && n.Target==hit.Target);
+            if(existing>=0){var n=damage[existing];n.Lost+=hit.Lost;damage[existing]=n;return;}
+            damage.Add(new LossNotice{Tick=sim.Tick,Lost=hit.Lost,Kind=hit.Kind,Target=hit.Target,Position=position,Until=visualTime+1});
+        }
+        FieldCasualties fallen;
+        readonly List<(FieldImpact hit,float due)> impacts=new List<(FieldImpact,float)>();
         FieldBattleSimulation sim; BattleInputSnapshot input;JObject data;Camera eye;Volley volley;FieldRules rules;
         Font font,serif;Sprite pixel;bool started,paused,closeView,scouted=true;float slice=1,visualTime,focusUntil,shake,speed=1;
         Vector2 focusPoint;string caption="",captureDir;bool shotBrief,shotFight,shotHighlight;
@@ -46,7 +60,7 @@ namespace Hexi
             input=new BattleInputSnapshot{BattleId="河西秋原",RulesVersion=rules.Version,Seed=(uint)data["Seed"],
                 Player=Army(true),Enemy=Army(false),Woodland=data["Woodland"].ToObject<CoverPatch[]>()};
             sim=new FieldBattleSimulation(rules,input);new AutumnPlain().Build(transform,input.Woodland);volley=new Volley(transform);
-            var blur=Cutout.Haze();var mist=new Material(Shader.Find("Sprites/Default"));mist.mainTexture=blur.texture;
+            var blur=Cutout.Haze();fallen=new FieldCasualties(transform,blur);var mist=new Material(Shader.Find("Sprites/Default"));mist.mainTexture=blur.texture;
             var sprites=new Dictionary<(UnitType,bool),Sprite[]>();var flags=new[]{Cutout.Flag(false),Cutout.Flag(true)};var engine=Cutout.Catapult();
             foreach(var s in sim.Squads){bool red=s.Side==BattleSide.Enemy;var key=(s.Unit,red);
                 if(!sprites.TryGetValue(key,out var p)){p=Enumerable.Range(0,3).Select(i=>Cutout.Soldier(s.Unit,red,i)).ToArray();sprites[key]=p;}
@@ -103,10 +117,14 @@ namespace Hexi
                 int lost=strength[s.Id]-s.Soldiers;strength[s.Id]=s.Soldiers;
                 if(lost>=rules.Tactics.HeavyLoss)Record("阵线重创",$"{SideName(s.Side)}军{UnitName(s)}一息折损 {lost} 人。",b.Destination,b.Destination);
                 if(lost<=0)continue;
-                if(lost>=6 && sim.Tick%3==0)damage.Add(("−"+lost,b.Position,visualTime+1));
+
                 var contact=bands.Values.FirstOrDefault(v=>v.Squad.Active && v.Squad.Side!=s.Side &&
                     Math.Abs(v.Squad.X-s.X)<=2*rules.Tactics.HalfWidth+.25m && Math.Abs(v.Squad.Y-s.Y)<=2*rules.Tactics.HalfDepth+.25m);
                 if(contact!=null)volley.Clash((b.Position+contact.Position)*.5f+Vector2.up*.7f);
+            }
+            foreach(var hit in sim.LastImpacts){
+                float delay=hit.Kind==ImpactKind.Arrow?Volley.ArrowImpactTime:0;
+                impacts.Add((hit,visualTime+delay));
             }
             foreach(var e in result.Events){
                 if(e.SourceSquadId==null || !bands.TryGetValue(e.SourceSquadId,out var b))continue;
@@ -136,6 +154,20 @@ namespace Hexi
             }
             if(sim.Complete && !replaying)ShowResult();
         }
+        void StepVisuals(float dt,float progress){
+            visualTime+=dt;
+            foreach(var band in bands.Values)band.Animate(progress,dt,visualTime,started&&!sim.Complete);
+            fallen.Advance(dt);
+            for(int i=0;i<impacts.Count;){
+                var next=impacts[i];
+                if(next.due>visualTime){i++;continue;}
+                var hit=next.hit;var band=bands[hit.Target];
+                var origin=FieldPoint((float)hit.OriginX,(float)hit.OriginY);
+                band.TakeLoss(hit,origin,fallen);impacts.RemoveAt(i);
+                NotifyLoss(hit,band.Position);
+            }
+            volley.Animate(dt);
+        }
         void Update(){
             if(sim==null)return;
             if(finished!=null&&!replaying)return;
@@ -143,9 +175,17 @@ namespace Hexi
             if(Input.GetKeyDown(KeyCode.Z))closeView=!closeView;
             if(replaying){reelTime+=Time.unscaledDeltaTime;if(reelTime>=ClipSeconds){EndClip();FrameCamera(0);return;}}
             float dt=replaying?.5f*Time.unscaledDeltaTime:paused?0:Mathf.Min(Time.unscaledDeltaTime,.1f)*speed;
-            if(started){visualTime+=dt;slice+=dt;while(slice>=1){slice-=1;Advance();}}
-            foreach(var b in bands.Values)b.Animate(sim.Complete?1:slice,dt,visualTime,started&&!sim.Complete);
-            volley.Animate(dt);FrameCamera(dt);if(preparing)PositionCells();if(!replaying)UpdateHud();
+            if(started){
+                float remaining=dt;
+                while(remaining>0 && !sim.Complete){
+                    float part=Mathf.Min(remaining,1-slice);slice+=part;remaining-=part;
+                    StepVisuals(part,slice);
+                    if(slice>=1){slice=0;Advance();}
+                }
+                if(sim.Complete)StepVisuals(remaining,1);
+            }else foreach(var band in bands.Values)band.Animate(1,0,visualTime,false);
+            FrameCamera(dt);if(preparing)PositionCells();if(!replaying)UpdateHud();
+            if(started)UpdateLossNotices();
         }
         void FrameCamera(float dt){
             float size=Mathf.Max(15.2f,28.3f/eye.aspect)*(closeView?.76f:1);

@@ -16,6 +16,7 @@ namespace Hexi
             Position=From=Destination=Theatre.FieldPoint((float)squad.X,(float)squad.Y);
             Root.transform.position=Position;
             brace=0;recoil=0;clock=0;dustTime=0;
+            standingTroops=squad.Soldiers;System.Array.Clear(stagger,0,stagger.Length);
             if(dust!=null)dust.Clear();
         }
         public readonly GameObject Root;
@@ -24,6 +25,39 @@ namespace Hexi
         readonly SpriteRenderer[] bodies,feet;
         SpriteRenderer engineView;float recoil;
         readonly Vector2[] stations;
+        int[] slots,priority;
+        float[] stagger;
+        int standingTroops;
+        void SetRanks(int capacity){
+            slots=new int[capacity];priority=new int[bodies.Length];stagger=new float[bodies.Length];
+            for(int i=0;i<priority.Length;i++)priority[i]=capacity;
+            int seed=31;foreach(char c in Squad.Id)seed=unchecked(seed*31+c);
+            var order=new System.Random(seed);
+            for(int i=0;i<capacity;i++){
+                int other=order.Next(i+1);slots[i]=slots[other];slots[other]=i;
+            }
+            for(int i=0;i<capacity;i++)priority[slots[i]]=i;
+            standingTroops=Squad.Soldiers;
+        }
+        int ModelCount(int troops)=>troops<=0?0:Mathf.Clamp((int)((long)slots.Length*troops/Squad.Initial),1,slots.Length);
+        public void TakeLoss(FieldImpact hit,Vector2 origin,FieldCasualties fallen){
+            int before=ModelCount(standingTroops);
+            standingTroops=Mathf.Max(0,standingTroops-hit.Lost);
+            int after=ModelCount(standingTroops);
+            float nearest=float.PositiveInfinity;int recoilSlot=-1;
+            var rotation=Quaternion.Euler(0,0,Squad.FacingOctant*45);
+            for(int n=0;n<before;n++){
+                int i=slots[n];Vector2 foot=Position+(Vector2)(rotation*stations[i]);
+                if(n>=after){
+                    fallen.Fall(bodies[i],foot,foot-origin,hit.Kind,red,i);
+                    bodies[i].enabled=feet[i].enabled=false;
+                }else{
+                    float distance=(foot-origin).sqrMagnitude;
+                    if(distance<nearest){nearest=distance;recoilSlot=i;}
+                }
+            }
+            if(recoilSlot>=0)stagger[recoilSlot]=.48f;
+        }
         readonly Sprite[] poses;
         readonly SpriteRenderer banner;
         readonly Transform health,morale;
@@ -56,6 +90,7 @@ namespace Hexi
                 bodies[i]=Part("行伍",poses[0],stations[i],0);bodies[i].flipX=red;
                 bodies[i].transform.localScale=Vector3.one*(horse?.91f:.83f);
             }
+            SetRanks(bodies.Length);
             banner=Part("军帜",flag,new Vector2(-dir*.76f,.15f),20);banner.flipX=red;
             health=Bar("兵力",pixel,2.28f,3.78f,Cutout.Ink(red?"c16a52":"72ada0"));
             morale=Bar("士气",pixel,2.28f,3.57f,Cutout.Ink("e0b960"));
@@ -76,6 +111,7 @@ namespace Hexi
             var fill=Part(name+"实值",pixel,new Vector2(0,y),4301);fill.color=c;fill.transform.localScale=new Vector3(w,.12f,1);return fill.transform;
         }
         public void EquipBattery(Sprite engine){
+            SetRanks(8);
             engineView=Part("投石车",engine,new Vector2(dir*.7f,-.45f),2350);
             engineView.flipX=red;engineView.transform.localScale=Vector3.one*1.24f;
             for(int i=0;i<Mathf.Min(8,stations.Length);i++)
@@ -84,17 +120,20 @@ namespace Hexi
         public void LaunchStone(){recoil=.35f;}
         public void Brace(){brace=.8f;}
         public void Animate(float t,float dt,float visualTime,bool battle){
-            int soldiers=previewSoldiers??Squad.Soldiers;int facing=previewFacing??Squad.FacingOctant;
+            int soldiers=previewSoldiers??standingTroops;int facing=previewFacing??Squad.FacingOctant;
             bool show=soldiers>0 && Squad.Flight==FlightFate.None && !Squad.Reserve;
             Root.SetActive(show);if(!show)return;
             Position=Vector2.Lerp(From,Destination,t);Root.transform.position=Position;
             bool march=battle && Squad.Moving;clock+=dt*(horse?11:7);brace=Mathf.Max(0,brace-dt);
             float alpha=Squad.Concealed?.38f:Squad.Routed?.65f:1;
-            int active=Mathf.CeilToInt((engineView!=null?8:bodies.Length)*Mathf.Sqrt(soldiers/(float)Squad.Initial));
+            int active=ModelCount(soldiers);
             for(int i=0;i<bodies.Length;i++){
-                var r=bodies[i];r.enabled=feet[i].enabled=i<active;if(!r.enabled)continue;
+                var r=bodies[i];r.enabled=feet[i].enabled=priority[i]<active;if(!r.enabled)continue;
                 float phase=clock+i%5*.41f;int frame=march && Mathf.Sin(phase)>0?1:0;
                 if(Squad.Unit==UnitType.Spear && (Squad.Bracing||brace>0))frame=2;
+                stagger[i]=Mathf.Max(0,stagger[i]-dt);float flinch=Mathf.Sin(Mathf.PI*stagger[i]/.48f);
+                r.transform.localRotation=Quaternion.Euler(0,0,dir*flinch*25);
+                r.transform.localScale=new Vector3(1,1-.32f*flinch,1)*(horse?.91f:.83f);
                 r.sprite=poses[frame];float step=march?Mathf.Sin(phase)*(horse?.10f:.042f):0;
                 var station=(Vector2)(Quaternion.Euler(0,0,facing*45)*stations[i]);
                 r.transform.localPosition=station+new Vector2(step*dir*.4f,Mathf.Abs(step));
@@ -109,7 +148,7 @@ namespace Hexi
             }
             banner.sortingOrder=1060-Mathf.RoundToInt(Position.y*70);banner.transform.localRotation=Quaternion.Euler(0,0,dir*(2+2*Mathf.Sin(clock*.45f)));
             banner.color=new Color(1,1,1,alpha);shadow.sortingOrder=-3800;
-            health.localScale=new Vector3(2.28f*Squad.Soldiers/Squad.Initial,.12f,1);morale.localScale=new Vector3(2.28f*(float)Squad.Morale/100,.12f,1);
+            health.localScale=new Vector3(2.28f*soldiers/Squad.Initial,.12f,1);morale.localScale=new Vector3(2.28f*(float)Squad.Morale/100,.12f,1);
             if(dust!=null && Time.unscaledDeltaTime>0){var main=dust.main;main.simulationSpeed=Mathf.Max(.01f,dt/Time.unscaledDeltaTime);}
             if(horse && march && dt>0){dustTime+=dt;
                 while(dustTime>=.045f){dustTime-=.045f;

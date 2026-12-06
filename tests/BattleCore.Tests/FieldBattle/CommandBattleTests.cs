@@ -76,6 +76,22 @@ public class CommandBattleTests
         Assert.That(miss.Events.Any(e=>e.Type=="ArrowVolley"),Is.False);
     }
 
+    [TestCase(10)]
+    [TestCase(2000)]
+    public void MixedArrowHitsAttributeOnlySettledLosses(int defenders)
+    {
+        rules.Units[(int)UnitType.Archer].Range=100;
+        var input=Match(new[]{Unit("left",UnitType.Archer,1,n:3000),Unit("right",UnitType.Archer,3,n:3000)},
+            new[]{Unit("target",UnitType.Shield,n:defenders)});
+        input.Player.Stance=input.Enemy.Stance=Stance.Steady;
+        var sim=new FieldBattleSimulation(rules,input);
+        sim.Advance(Array.Empty<BattleCommand>());
+        Assert.That(sim.LastImpacts.Select(h=>h.Source),Is.EquivalentTo(new[]{"left","right"}));
+        Assert.That(sim.LastImpacts.All(h=>h.Kind==ImpactKind.Arrow && h.Target=="target" && h.Lost>0),Is.True);
+        Assert.That(sim.LastImpacts.Sum(h=>h.Lost),Is.EqualTo(defenders-sim.Squads.Last().Soldiers));
+        if(defenders==10)Assert.That(sim.LastImpacts.Sum(h=>h.Lost),Is.EqualTo(10));
+    }
+
     [Test]
     public void RingSlowsActualAdvance()
     {
@@ -116,6 +132,9 @@ public class CommandBattleTests
             var r=sim.Advance(Array.Empty<BattleCommand>());replay.Advance(Array.Empty<BattleCommand>());
             if(sim.Tick==3)Assert.That(r.Events.Any(e=>e.Type=="StoneImpact"),Is.True);
         }
+        var hit=sim.LastImpacts.Single();
+        Assert.That((hit.Kind,hit.Target,hit.Source,hit.Lost),Is.EqualTo((ImpactKind.Stone,"f","crew",1000-sim.Squads[1].Soldiers)));
+        Assert.That(replay.LastImpacts.Single(),Is.EqualTo(hit));
         Assert.That(sim.Squads[1].Soldiers,Is.LessThan(1000));
         Assert.That(replay.Squads[1].Soldiers,Is.EqualTo(sim.Squads[1].Soldiers));
     }
@@ -154,6 +173,7 @@ public class CommandBattleTests
         rules.Tactics.StoneRadius=1;rules.Units[(int)UnitType.Cavalry].Speed=3;
         var sim=new FieldBattleSimulation(rules,input);
         var events=new List<BattleEvent>();for(int i=0;i<3;i++)events.AddRange(sim.Advance(Array.Empty<BattleCommand>()).Events);
+        Assert.That(sim.LastImpacts,Is.Empty);
         Assert.That(events.Any(e=>e.Type=="StoneImpact"),Is.True);
         Assert.That(sim.Squads[1].Soldiers,Is.EqualTo(1000));
     }

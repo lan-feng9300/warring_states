@@ -4,6 +4,22 @@ using System.Linq;
 
 namespace WarringStates.BattleCore.FieldBattle
 {
+    public enum ImpactKind { Melee, Arrow, Stone }
+
+    public readonly struct FieldImpact
+    {
+        public ImpactKind Kind { get; }
+        public string Source { get; }
+        public string Target { get; }
+        public int Lost { get; }
+        public decimal OriginX { get; }
+        public decimal OriginY { get; }
+        public FieldImpact(ImpactKind kind, string source, string target, int lost, decimal x, decimal y)
+        {
+            Kind=kind; Source=source; Target=target; Lost=lost; OriginX=x; OriginY=y;
+        }
+    }
+
     public enum ArmyFormation { None, Arrowhead, CraneWing, Ring }
 
     public sealed class TacticalRules
@@ -127,7 +143,7 @@ namespace WarringStates.BattleCore.FieldBattle
                 foreach(var f in Enemy(shot.Crew.Side).Squads.Where(s=>s.Active))
                 {
                     var distance=Math.Abs(f.X-shot.X)+Math.Abs(f.Y-shot.Y);
-                    if(distance<=p.StoneRadius) hits.Add(new Hit{Source=shot.Crew,Target=f,
+                    if(distance<=p.StoneRadius) hits.Add(new Hit{Source=shot.Crew,Target=f,Kind=ImpactKind.Stone,OriginX=shot.X,OriginY=shot.Y,
                         Damage=p.StoneDamage*(1-distance/(p.StoneRadius+1))*FormationFactor(shot.Crew,f)});
                 }
             }

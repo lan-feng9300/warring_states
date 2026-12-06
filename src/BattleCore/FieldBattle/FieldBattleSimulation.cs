@@ -90,6 +90,7 @@ namespace WarringStates.BattleCore.FieldBattle
             if (Complete) throw new InvalidOperationException("Battle is complete.");
             Tick++;
             events.Clear();
+            LastImpacts = Array.Empty<FieldImpact>();
             foreach (var c in schedule[Tick]) Dispatch(c);
             foreach (var c in commands)
             {

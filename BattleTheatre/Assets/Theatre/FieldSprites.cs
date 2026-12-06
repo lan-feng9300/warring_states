@@ -85,6 +85,30 @@ namespace Hexi
             }
             return d.Bake(type.ToString(),horse?37:38,new Vector2(.46f,.045f));
         }
+        public static Sprite Casualty(bool red,bool wounded){
+            var d=new Cutout();var iron=Ink("333b36");var cloth=Ink(red?"994536":"2f6767");
+            var trim=Ink(red?"d38260":"83aca0");var skin=Ink("d1aa82");var leather=Ink("715541");
+            if(wounded){
+                // A slumped soldier supporting his weight with one hand, knee drawn up.
+                d.Stroke(iron,30,13,49,14,4);d.Stroke(iron,49,14,56,26,4);d.Stroke(leather,56,25,65,8,3);
+                d.Poly(cloth,29,16,37,37,47,39,55,30,46,19,40,12);
+                d.Stroke(trim,38,32,49,25,2);d.Stroke(skin,49,26,57,17,2);
+                d.Stroke(leather,34,28,24,12,3);d.Stroke(skin,24,12,19,9,2);
+                d.Poly(skin,40,36,44,46,54,44,54,38,50,32);
+                d.Poly(iron,40,43,44,50,51,52,57,46,57,42);
+                d.Stroke(trim,44,48,51,49,1.4f);
+            }else{
+                // Prone, with a fallen helmet and a bent leg visible in silhouette.
+                d.Stroke(iron,44,15,27,22,4);d.Stroke(leather,27,22,12,13,3);
+                d.Stroke(iron,44,13,29,11,4);d.Stroke(leather,29,11,14,8,3);
+                d.Poly(cloth,36,11,39,21,57,23,65,17,59,11,48,8);
+                d.Stroke(trim,45,12,48,21,2);d.Stroke(skin,56,17,68,8,2);
+                d.Poly(skin,59,19,65,25,73,23,75,16,68,13);
+                d.Poly(iron,66,24,72,28,78,25,79,19,74,17);
+                d.Stroke(trim,71,26,76,24,1);
+            }
+            return d.Bake(wounded?"负伤支膝":"倒地士卒",32,new Vector2(.48f,.1f));
+        }
         public static Sprite Flag(bool red){
             var d=new Cutout();var baseC=Ink(red?"8a3329":"195354");var trim=Ink("dfbc76");
             d.Stroke(Ink("44392b"),24,2,24,82,1.55f);d.Poly(trim,21,78,24,87,27,78);

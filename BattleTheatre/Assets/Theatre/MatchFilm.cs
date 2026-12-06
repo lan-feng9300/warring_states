@@ -74,11 +74,15 @@ namespace Hexi
             var m=film[clip];int start=Math.Max(0,m.Tick-2);
             sim=new FieldBattleSimulation(rules,input);
             // Warm up the lead-in, including projectiles already in flight, on a disposable battle.
-            int warm=Math.Max(0,start-rules.Tactics.StoneFlight-2);
+            int warm=Math.Max(0,start-rules.Tactics.StoneFlight-(int)FieldCasualties.Lifetime-2);
             while(sim.Tick<warm)sim.Advance(OrdersAt(sim.Tick+1));
-            volley.Clear();damage.Clear();stoneAim.Clear();focusUntil=0;shake=0;
+            volley.Clear();fallen.Clear();impacts.Clear();damage.Clear();stoneAim.Clear();focusUntil=0;shake=0;
             BindSimulation();visualTime=sim.Tick;slice=0;
-            while(sim.Tick<start){Advance();volley.Animate(1);foreach(var b in bands.Values)b.Position=b.Destination;visualTime++;}
+            while(sim.Tick<start){
+                Advance();StepVisuals(0,0);
+                StepVisuals(Volley.ArrowImpactTime,Volley.ArrowImpactTime);
+                StepVisuals(1-Volley.ArrowImpactTime,1);
+            }
             if(!sim.Complete)Advance();
             resultSheet.gameObject.SetActive(false);
             if(replayStrip==null){
@@ -94,9 +98,9 @@ namespace Hexi
         BattleCommand[] OrdersAt(int tick)=>orders.Where(c=>c.Tick==tick).ToArray();
         void EndClip(){
             replaying=false;sim=finished;BindSimulation();
-            volley.Clear();damage.Clear();stoneAim.Clear();focusUntil=0;shake=0;
+            volley.Clear();fallen.Clear();impacts.Clear();damage.Clear();stoneAim.Clear();focusUntil=0;shake=0;
             foreach(var b in bands.Values){b.Animate(1,0,0,false);b.PauseDust(true);}
-            replayStrip.gameObject.SetActive(false);resultSheet.gameObject.SetActive(true);FrameCamera(0);
+            replayStrip.gameObject.SetActive(false);resultSheet.gameObject.SetActive(true);UpdateLossNotices();FrameCamera(0);
         }
     }
 }

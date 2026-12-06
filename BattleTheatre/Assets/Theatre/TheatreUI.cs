@@ -11,6 +11,7 @@ namespace Hexi
     public sealed partial class Theatre
     {
         RectTransform canvas;GameObject briefPanel,hud,focus;Text briefCount,composition,scout,ambush,briefDetail,clock,hanCount,weiCount,lastEvent,focusText,pauseText,zoomText,speedText;
+        RectTransform lossLayer;
         readonly Text[] notices=new Text[8];Material spot;
         static Color C(string s)=>Cutout.Ink(s);
         RectTransform Place(string name,Transform parent,float x,float y,float w,float h){
@@ -54,7 +55,11 @@ namespace Hexi
             spot=new Material(Resources.Load<Shader>("BattleFocus"));focus.GetComponent<Image>().material=spot;
             focusText=Label(focus.transform,"",0,580,1440,112,67,gold,true,TextAnchor.MiddleCenter);focusText.fontStyle=FontStyle.Bold;
             var stroke=focusText.gameObject.AddComponent<Shadow>();stroke.effectColor=C("552c21");stroke.effectDistance=new Vector2(2,-3);
-            for(int i=0;i<notices.Length;i++)notices[i]=Label(h,"",0,0,95,38,23,C("8e2b22"),false,TextAnchor.MiddleCenter);
+            lossLayer=Place("阵前伤亡",canvas,0,0,0,0);
+            for(int i=0;i<notices.Length;i++){
+                var n=notices[i]=Label(lossLayer,"",0,0,155,38,22,C("8e2b22"),true,TextAnchor.MiddleCenter);
+                var outline=n.gameObject.AddComponent<Outline>();outline.effectColor=C("f1d6a9");outline.effectDistance=new Vector2(1.3f,-1.3f);
+            }
             var b=Panel("战前简报",canvas,54,70,481,721,ink);briefPanel=b.gameObject;
             Panel("卷边",b,0,0,481,5,C("ba915b"));
             Label(b,"斥 候 急 报",31,22,275,37,18,gold);Panel("魏军军印",b,385,26,60,60,C("984633"));Label(b,"魏",385,24,60,63,36,paper,true,TextAnchor.MiddleCenter);
@@ -85,10 +90,15 @@ namespace Hexi
             float rem=focusUntil-visualTime;focus.SetActive(rem>0);
             if(rem>0){var vp=eye.WorldToViewportPoint(focusPoint);spot.SetVector("_Center",new Vector4(vp.x,vp.y,0,0));spot.SetFloat("_Strength",.66f*Mathf.Clamp01(rem*4));
                 focusText.text=caption+"！";focusText.color=Color.Lerp(C("c96b4e"),C("ffdc80"),Mathf.Clamp01(rem*2));}
-            damage.RemoveAll(d=>d.until<=visualTime);
+        }
+        void UpdateLossNotices(){
+            lossLayer.gameObject.SetActive(finished==null || replaying);
+            damage.RemoveAll(d=>d.Until<=visualTime);
             for(int i=0;i<notices.Length;i++){int idx=damage.Count-1-i;var n=notices[i];n.gameObject.SetActive(idx>=0);if(idx<0)continue;
-                var item=damage[idx];var pt=eye.WorldToViewportPoint(item.position+Vector2.up*(2.3f+1-(item.until-visualTime)));
-                n.rectTransform.anchoredPosition=new Vector2(pt.x*canvas.rect.width-45,-(1-pt.y)*canvas.rect.height);n.text=item.message;}
+                var item=damage[idx];float lift=item.Kind==ImpactKind.Stone?1.1f:0;
+                var pt=eye.WorldToViewportPoint(item.Position+Vector2.up*(4.5f+lift+1-(item.Until-visualTime)));
+                string cause=item.Kind==ImpactKind.Stone?"砲击":item.Kind==ImpactKind.Arrow?"箭伤":"交锋";
+                n.rectTransform.anchoredPosition=new Vector2(pt.x*canvas.rect.width-77,-(1-pt.y)*canvas.rect.height);n.text=cause+" −"+item.Lost;}
         }
     }
 }

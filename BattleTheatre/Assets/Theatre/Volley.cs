@@ -55,12 +55,13 @@ namespace Hexi
             go.AddComponent<MeshFilter>().sharedMesh=mesh;var r=go.AddComponent<MeshRenderer>();
             r.sharedMaterial=new Material(Resources.Load<Shader>("FieldInk")){renderQueue=3100};r.sortingOrder=4200;
         }
+        public const float ArrowImpactTime=.68f;
         public void Fire(Vector2 a,Vector2 b,bool highlight){
             int count=highlight?84:54;
             for(int i=0;i<count;i++){
                 var stripe=Random.Range(-1.5f,1.5f);var offset=new Vector2(Random.Range(-1.1f,1.1f),stripe);
                 arrows.Add(new Arrow{A=a+offset+Vector2.up*.95f,B=b+offset+Random.insideUnitCircle*.68f,
-                    Age=-i/(float)count*.95f,Duration=Random.Range(1.35f,1.67f),Height=Random.Range(3.6f,5.8f)});
+                    Age=-i/(float)count*.20f,Duration=Random.Range(ArrowImpactTime-.05f,ArrowImpactTime+.05f),Height=Random.Range(3.6f,5.8f)});
             }
         }
         void Tri(Vector2 a,Vector2 b,Vector2 c,Color32 tint){
