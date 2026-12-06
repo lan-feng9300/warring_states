@@ -1,0 +1,157 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace WarringStates.BattleCore.FieldBattle
+{
+    public sealed class BattleInputSnapshot
+    {
+        public string BattleId = "";
+        public string RulesVersion = "";
+        public uint Seed;
+        public ArmyInput Player = new ArmyInput(), Enemy = new ArmyInput();
+        // Tick numbers start at 1. Same-tick commands execute in supplied order.
+        public BattleCommand[] Commands = Array.Empty<BattleCommand>();
+    }
+
+    // Save alongside the frozen BattleInputSnapshot. Restore replays at most 190 integer ticks.
+    public sealed class BattleCheckpoint
+    {
+        public string BattleId = "", RulesVersion = "";
+        public uint Seed, RandomState;
+        public int Tick;
+        public BattleCommand[] LiveCommands = Array.Empty<BattleCommand>();
+    }
+
+    public sealed class ArmyInput
+    {
+        public string CommanderId = "";
+        public Stance Stance;
+        public AiTemplate? Controller;
+        public SquadFixture[] Squads = Array.Empty<SquadFixture>();
+    }
+
+    public sealed class BattleResultReport
+    {
+        public string BattleId = "", RulesVersion = "", Reason = "";
+        public uint Seed, FinalRandomState;
+        public int DecisionTick, ElapsedTicks;
+        public BattleOutcome Outcome;
+        public ArmyReport[] Armies = Array.Empty<ArmyReport>();
+        public BattleEvent[] Timeline = Array.Empty<BattleEvent>();
+    }
+
+    public sealed class ArmyReport
+    {
+        public BattleSide Side;
+        public string CommanderId = "";
+        public decimal CommanderRating;
+        public decimal OrganizedFraction, HighlightImpact;
+        public int[] HighlightCounts = new int[4];
+        public SquadLedger[] Squads = Array.Empty<SquadLedger>();
+    }
+
+    public sealed class SquadLedger
+    {
+        public string Id = "";
+        public int Initial, Returned, LightWounded, HeavyWounded, Dead, Captured, Escaped;
+        public FlightFate Flight;
+    }
+
+    public enum FlightFate { None, Escaped, Captured }
+
+    // Unsigned 32-bit LCG, including seed zero. The complete state is one serializable uint.
+    public sealed class BattleRandom
+    {
+        public uint State { get; private set; }
+        public BattleRandom(uint savedState) { State = savedState; }
+        public decimal NextFraction()
+        {
+            State = unchecked(1664525u * State + 1013904223u);
+            return State / 4294967296m;
+        }
+    }
+
+    public sealed class FieldSquad
+    {
+        public string Id { get; }
+        public BattleSide Side { get; }
+        public UnitType Unit { get; }
+        public int Initial { get; }
+        public decimal Training { get; }
+        public int Soldiers { get; internal set; }
+        public decimal X { get; internal set; }
+        public decimal Y { get; internal set; }
+        public decimal Morale { get; internal set; }
+        public decimal Formation { get; internal set; }
+        public decimal Energy { get; internal set; }
+        public bool Reserve { get; internal set; }
+        public bool Routed { get; internal set; }
+        public FlightFate Flight { get; internal set; }
+        public bool Active => Soldiers > 0 && !Reserve && !Routed && Flight == FlightFate.None;
+        internal int Direction => Side == BattleSide.Player ? 1 : -1;
+        internal bool AwaitingArrival, Holding, FallingBack, Moved, Flanking;
+        internal int LocalFrom, LocalUntil, Prepared, RunUp, NextHighlight, Controlled, TrappedDead;
+        internal string LocalCommandId = "", BuffCommandId = "";
+        internal int BuffUntil;
+        internal CommandType? Local;
+        internal string? OrderedTarget;
+        internal BattleZone? OrderedZone;
+        internal FieldSquad? Target, PreparedTarget, FlankTarget;
+        internal decimal FlankX;
+        internal bool OnFlankLane, PastFlank;
+        internal decimal DamageRemainder;
+        internal FieldSquad(SquadFixture input, BattleSide side, DeploymentRules grid)
+        {
+            Id = input.Id;
+            Unit = input.Unit;
+            Side = side;
+            Initial = Soldiers = input.Soldiers;
+            Training = input.Training;
+            Morale = input.Morale ?? throw new ArgumentException("Missing initial morale.");
+            Formation = input.Formation;
+            Energy = input.Energy;
+            Reserve = input.Role == SquadRole.Reserve;
+            X = (input.Column + 0.5m) * grid.Cell;
+            var home = grid.RearInset + input.Row * grid.Cell;
+            Y = side == BattleSide.Player ? home : grid.Depth - home;
+        }
+    }
+
+    internal sealed class FieldArmy
+    {
+        internal readonly string Commander;
+        internal readonly AiTemplate? Controller;
+        internal readonly BattleSide Side;
+        internal readonly FieldSquad[] Squads;
+        internal readonly long Initial;
+        internal long Organized => Squads.Where(s => !s.Routed && s.Flight == FlightFate.None).Sum(s => (long)s.Soldiers);
+        internal Stance Stance;
+        internal int NextStance, NextLocal, NextOrder, CollapseTicks;
+        internal readonly int[] OrderReady = new int[3], Counts = new int[4];
+        internal decimal Authority, Impact;
+        internal FieldArmy(ArmyInput army, BattleSide side, FieldRules rules)
+        {
+            Commander = army.CommanderId;
+            Controller = army.Controller;
+            Stance = army.Stance;
+            Side = side;
+            Authority = rules.Command.AuthorityInitial;
+            var grid = rules.Deployment;
+            if (string.IsNullOrWhiteSpace(Commander) || !Enum.IsDefined(typeof(Stance), Stance) ||
+                (Controller.HasValue && !Enum.IsDefined(typeof(AiTemplate), Controller.Value)) ||
+                army.Squads.Length == 0 || army.Squads.Length > grid.MaxSquads ||
+                army.Squads.Count(s => s.Role == SquadRole.Reserve) > grid.MaxReserves ||
+                army.Squads.Select(s => (s.Column, s.Row)).Distinct().Count() != army.Squads.Length)
+                throw new ArgumentException("Invalid army or overlapping deployment.");
+            foreach (var s in army.Squads)
+                if (string.IsNullOrWhiteSpace(s.Id) || s.Soldiers <= 0 || s.Column < 0 || s.Column >= grid.Columns ||
+                    s.Row < 0 || s.Row >= grid.Rows || !Enum.IsDefined(typeof(UnitType), s.Unit) ||
+                    !Enum.IsDefined(typeof(SquadRole), s.Role) || s.Morale == null ||
+                    new[] { s.Energy, s.Formation, s.Training, s.Morale.Value }.Any(v => v < 0 || v > 100))
+                    throw new ArgumentException("Invalid squad: " + s.Id);
+            Squads = army.Squads.OrderBy(s => s.Id, StringComparer.Ordinal).Select(s => new FieldSquad(s, side, grid)).ToArray();
+            Initial = Squads.Sum(s => (long)s.Initial);
+        }
+    }
+}

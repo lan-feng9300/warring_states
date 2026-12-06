@@ -1,0 +1,41 @@
+{
+  "version": "field-v01",
+  "tickSeconds": 1,
+  "deployment": { "columns": 6, "rows": 4, "maxSquads": 8, "maxReserves": 2, "cell": 4, "rearInset": 2, "depth": 64, "supportRadius": 6, "meleeRange": 2, "flankOffset": 4 },
+  "units": [
+    { "unit": "Spear", "attack": 100, "defense": 100, "speed": 1, "range": 2, "versus": [1, 0.85, 1, 1.4] },
+    { "unit": "Shield", "attack": 75, "defense": 150, "speed": 0.8, "range": 2, "versus": [1.2, 1, 1.15, 0.85] },
+    { "unit": "Archer", "attack": 90, "defense": 60, "speed": 0.9, "range": 12, "versus": [1.25, 0.8, 1, 1] },
+    { "unit": "Cavalry", "attack": 115, "defense": 95, "speed": 1.8, "range": 2, "versus": [0.8, 1, 1.35, 1] }
+  ],
+  "highlights": [
+    { "unit": "Spear", "minFormation": 60, "minEnergy": 30, "prepare": 2, "cooldown": 12, "cost": 5, "morale": 10, "formation": 10 },
+    { "unit": "Shield", "minFormation": 75, "minEnergy": 45, "prepare": 3, "cooldown": 15, "cost": 8, "morale": 12, "formation": 22 },
+    { "unit": "Archer", "minFormation": 60, "minEnergy": 35, "prepare": 3, "cooldown": 12, "cost": 6, "morale": 12, "formation": 15 },
+    { "unit": "Cavalry", "minFormation": 50, "minEnergy": 35, "prepare": 2, "cooldown": 10, "cost": 8, "morale": 20, "formation": 25 }
+  ],
+  "combat": {
+    "damageRate": 0.014, "baseEffect": 0.5, "variation": 0.08, "archerMelee": 0.45,
+    "chargeMultiplier": 1.6, "bracedMultiplier": 0.4, "shieldBlock": 0.5, "coverFormation": 60,
+    "weakFormation": 55, "tiredEnergy": 45, "runSpeed": 1.4, "coverHalfWidth": 0.8,
+    "moraleLossPerPercent": 0.65, "formationLossPerPercent": 1.4, "energyCost": 0.24,
+    "idleEnergy": 0.4, "idleFormation": 0.25, "routBelow": 20,
+    "steadyDamage": 0.9, "steadyFormationLoss": 0.85, "assaultDamage": 1.12
+  },
+  "command": {
+    "stanceCooldown": 8, "localCooldown": 12, "localDuration": 8, "reserveMorale": 8,
+    "authorityInitial": 30, "authorityMax": 100, "engagedGain": 0.6, "routGain": 5,
+    "orderSharedCooldown": 6, "orderCosts": [35, 40, 35], "orderCooldowns": [25, 25, 25],
+    "rallyMorale": 12, "breakthroughDuration": 6, "breakthroughBonus": 0.6,
+    "feintMorale": 15, "feintFormation": 25
+  },
+  "ai": { "interval": 3, "pressureRatio": 0.8, "reserveRatio": 0.8, "rallyBelow": 48, "overextendedFraction": 0.55 },
+  "end": { "timeout": 180, "collapseFraction": 0.30, "collapseHold": 8, "pursuitLimit": 10, "controlHold": 3,
+           "exitRadius": 4, "contactRadius": 4, "escapeSpeed": 1.4, "contactCapture": 0.40,
+           "trappedDeath": 0.10, "escapedCapture": 0, "enclosedCapture": 1 },
+  "losses": {
+    "victory": [0.15, 0.65, 0.20, 0], "enclosedDefeat": [0.35, 0.30, 0.10, 0.25],
+    "other": [0.25, 0.55, 0.15, 0.05], "lightWoundFraction": 0.9
+  },
+  "rating": { "base": 6, "organizedWeight": 1.5, "impactWeight": 1, "outcomeWeight": 0.7, "impactScale": 100 }
+}
