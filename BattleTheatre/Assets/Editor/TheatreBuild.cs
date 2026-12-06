@@ -14,6 +14,7 @@ public static class TheatreBuild
         const string target = "Assets/Resources/balance_battle_v01.json";
         if (!File.Exists(target) || source != File.ReadAllText(target))
         {
+            Directory.CreateDirectory("Assets/Resources");
             File.WriteAllText(target, source);
             AssetDatabase.ImportAsset(target);
         }

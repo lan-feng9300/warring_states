@@ -1,1 +1,13 @@
-{"dependencies":{"com.warringstates.campaign-core":"file:../../src/CampaignCore","com.unity.ugui":"2.0.0","com.unity.nuget.newtonsoft-json":"3.2.2","com.unity.modules.screencapture":"1.0.0","com.unity.modules.imageconversion":"1.0.0"}}
+{
+  "dependencies": {
+    "com.warringstates.campaign-core": "file:../../src/CampaignCore",
+    "com.unity.ugui": "2.0.0",
+    "com.unity.nuget.newtonsoft-json": "3.2.2",
+    "com.unity.modules.screencapture": "1.0.0",
+    "com.unity.modules.imageconversion": "1.0.0",
+    "com.warringstates.field-theatre": "file:../../BattleTheatre/Assets/Theatre",
+    "com.warringstates.battle-core": "file:../../src/BattleCore",
+    "com.unity.modules.audio": "1.0.0",
+    "com.unity.modules.particlesystem": "1.0.0"
+  }
+}

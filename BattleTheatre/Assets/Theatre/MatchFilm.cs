@@ -28,7 +28,10 @@ namespace Hexi
         int clip;
         float reelTime;
         const float ClipSeconds=5;
-        string SideName(BattleSide s)=>s==BattleSide.Player?"韩":"魏";
+        string Friendly=>CampaignMatch.Current?.Player.Nation??"韩";
+        string Hostile=>CampaignMatch.Current?.Enemy.Nation??"魏";
+        string PlaceName=>CampaignMatch.Current?.Site??"河西秋原";
+        string SideName(BattleSide s)=>s==BattleSide.Player?Friendly:Hostile;
         string UnitName(FieldSquad s)=>s.Id==input.Player.BatteryCrewId||s.Id==input.Enemy.BatteryCrewId?"砲队":TroopNames[(int)s.Unit]+"阵";
         void Record(string title,string text,Vector2 from,Vector2 to){
             if(!replaying)film.Add(new Moment{Tick=sim.Tick,Title=title,Comment=text,Source=from,Target=to});
@@ -40,8 +43,8 @@ namespace Hexi
             hud.SetActive(false);if(orderPanel!=null)orderPanel.gameObject.SetActive(false);
             var r=sim.Report();var ink=C("26312b");var gold=C("e0b677");var paper=C("f7e6bf");
             resultSheet=Panel("战后军报",canvas,310,115,820,650,ink);var p=resultSheet;
-            Panel("卷边",p,0,0,820,5,gold);Label(p,"河 西 战 报",35,25,360,36,20,gold);
-            string outcome=r.Outcome==BattleOutcome.Draw?"两军战平":r.Outcome==BattleOutcome.PlayerVictory?"韩军得胜":"魏军得胜";
+            Panel("卷边",p,0,0,820,5,gold);Label(p,PlaceName+"战报",35,25,360,36,20,gold);
+            string outcome=r.Outcome==BattleOutcome.Draw?"两军战平":r.Outcome==BattleOutcome.PlayerVictory?Friendly+"军得胜":Hostile+"军得胜";
             Label(p,outcome,32,66,650,76,49,paper,true);Label(p,$"第 {r.DecisionTick} 秒判定　·　追捕 {r.ElapsedTicks-r.DecisionTick} 秒　·　{r.Reason}",35,147,755,42,21,paper);
             for(int i=0;i<2;i++){
                 var a=r.Armies[i];int x=35+390*i;var s=a.Squads;
@@ -57,7 +60,8 @@ namespace Hexi
             var play=Button(p,"查看集锦",326,477,225,47,PlayClip,true);
             play.transform.parent.GetComponent<Button>().interactable=film.Count>0;
             switchList=Button(p,"全部纪事",565,477,217,47,()=>{showAll=!showAll;var list=ClipSet();if(list.Length>0)clip=list[0];SelectClip(0);});
-            Button(p,"返回军议",585,563,200,47,Restart);
+            if(CampaignMatch.Current==null)Button(p,"返回军议",585,563,200,47,Restart);
+            else Button(p,"结算并返回地图",550,563,235,47,()=>CampaignMatch.Current.Result=r);
             SelectClip(0);
         }
         void Restart()=>UnityEngine.SceneManagement.SceneManager.LoadScene(0);

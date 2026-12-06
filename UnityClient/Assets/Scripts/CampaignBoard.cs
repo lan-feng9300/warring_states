@@ -164,12 +164,12 @@ public sealed partial class CampaignBoard : MonoBehaviour
         }
         if(tab==3)Btn("portrait","返回名册",52,644,190,44,()=>{ledgerOpen=false;Draw();});
     }
-    void Advance(int steps){
+    void CommitTurns(Func<Campaign,bool> advance,string fieldResult){
         var n=world.Nations[player];int month=world.Month;
         decimal silver=n.Silver,grain=n.Grain;
         var unit=world.Armies[army];string destination=unit.To;
         var projects=n.ActiveProjects.Select(p=>(p.Site,p.Landmark,level:p.Landmark.HasValue?n.CapitalLandmarks[p.Landmark.Value]:world.Cities[p.Site].CityLevel)).ToArray();
-        Act(w=>{for(int i=0;i<steps;i++)w.AdvanceTurn();return true;},"","",()=>{
+        Act(advance,"","",()=>{
             var notes=new List<string>();
             if(month!=world.Month)notes.Add($"{month%12+1} 月已结  ·  库银 {Delta(n.Silver-silver)}   粮储 {Delta(n.Grain-grain)}");
             else notes.Add($"{month%12+1} 月{new[]{"上","中","下"}[world.Turn%3]}旬");
@@ -181,6 +181,7 @@ public sealed partial class CampaignBoard : MonoBehaviour
                 int level=p.Landmark.HasValue?n.CapitalLandmarks[p.Landmark.Value]:c.CityLevel;
                 if(level>p.level)notes.Add((p.Landmark.HasValue?LandmarkName(p.Landmark.Value):p.Site)+"升至 "+level+" 级");
             }
+            if(fieldResult!="")notes.Insert(0,fieldResult);
             return string.Join("　／　",notes);
         });
     }
@@ -272,7 +273,7 @@ public sealed partial class CampaignBoard : MonoBehaviour
         string dir=Environment.GetEnvironmentVariable("CAMPAIGN_SCREENSHOTS");
         if(string.IsNullOrEmpty(dir))yield break;
         Directory.CreateDirectory(dir);
-        var steps=minor?new[]{"pickYiqu","startCountry","tab0","node义渠","wardPalace","buildPalace","blankCity","returnCapital","tab3","talentArms"}:realms?new[]{"pickQin","land义渠","pickHan","startCountry","tab0","node新郑","cityIntel","preview","country","annex","closeMap","node大梁","cityIntel","annex","closeMap","node安邑","cityIntel","annex","closeMap","node洛邑","cityIntel","annex","closeMap","node上蔡","cityIntel","annex","closeMap","node阳翟","wardPalace","blankCity","returnCapital"}:construction?new[]{"pickHan","startCountry","tab5","capitalCity","wardImperialRoad","buildImperialRoad","tab5","holdingLabel宜阳","returnCity","tab0","node宜阳","expand宜阳","month","month","month","tab5","enterCapital","wardImperialRoad"}:new[]{"pickHan","startCountry","tab3","talentNext","talentEducation","talentCivil","talentTreasury","staffVacate","staffAppoint","talentArms","openGenius","genius","tab1","policyTrade","tab0","node新郑","cityIntel","march","turn","month"};
+        var steps=minor?new[]{"pickYiqu","startCountry","tab0","node义渠","wardPalace","buildPalace","blankCity","returnCapital","tab3","talentArms"}:realms?new[]{"pickQin","land义渠","pickHan","startCountry","tab0","node新郑","cityIntel","preview","country","annex","closeMap","node大梁","cityIntel","annex","closeMap","node安邑","cityIntel","annex","closeMap","node洛邑","cityIntel","annex","closeMap","node上蔡","cityIntel","annex","closeMap","node阳翟","wardPalace","blankCity","returnCapital"}:construction?new[]{"pickHan","startCountry","tab5","capitalCity","wardImperialRoad","buildImperialRoad","tab5","holdingLabel宜阳","returnCity","tab0","node宜阳","expand宜阳","month","month","month","tab5","enterCapital","wardImperialRoad"}:new[]{"pickHan","startCountry","tab3","talentNext","talentEducation","talentCivil","talentTreasury","staffVacate","staffAppoint","talentArms","openGenius","genius","tab1","policyTrade","tab0","node新郑","cityIntel","march","land睢阳","marchTurn","month"};
         foreach(string step in steps){
             yield return new WaitForSeconds(.15f);
             var target=buttons[step]; Canvas.ForceUpdateCanvases();
@@ -291,7 +292,13 @@ public sealed partial class CampaignBoard : MonoBehaviour
             if(hits.Count==0 || hits[0].gameObject!=target.gameObject || !target.interactable)throw new InvalidOperationException("Unreachable UI control: "+step);
             var expected=step=="month"?Forecast():null;
             decimal silver=world.Nations[player].Silver, grain=world.Nations[player].Grain;
+            int beforeFields=completedFields;
             ExecuteEvents.Execute(target.gameObject,pointer,ExecuteEvents.pointerClickHandler);
+            while(resolvingField)yield return null;
+            if(step=="land睢阳" && (selected!="睢阳" || world.Armies[army].To!="新郑" || !buttons.ContainsKey("marchTurn") || buttons.ContainsKey("march")))
+                throw new InvalidOperationException("Busy army offered a second attack");
+            if(step=="marchTurn" && (selected!="新郑" || world.Turn!=1 || world.Armies[army].Remaining!=2))
+                throw new InvalidOperationException("March action did not advance towards the ordered city");
             if(step=="staffAppoint" && world.OfficeHolder(player,"Treasury")!="Treasury")
                 throw new InvalidOperationException("Roster appointment did not update the office");
             if(step=="talentArms" && (VisibleTalents().Any(t=>!t.Military) || VisibleTalents().Count==0))
@@ -299,11 +306,11 @@ public sealed partial class CampaignBoard : MonoBehaviour
             if(realms && step=="annex" && selected=="大梁" &&
                 (world.Nations["Wei"].IsEliminated || world.Nations["Wei"].CapitalCityId!="安邑"))
                 throw new InvalidOperationException("Wei lost its remaining seat");
-            if(expected!=null && (world.Nations[player].Silver-silver!=expected[2] || world.Nations[player].Grain-grain!=expected[5]))
+            if(expected!=null && completedFields==beforeFields && (world.Nations[player].Silver-silver!=expected[2] || world.Nations[player].Grain-grain!=expected[5]))
                 throw new InvalidOperationException("Preview and posted balance differ");
             yield return new WaitForSeconds(.28f);
             yield return new WaitForEndOfFrame();
-            if(minor || realms || (construction && (step=="holdingLabel宜阳" || step=="expand宜阳" || step=="capitalCity" || step=="enterCapital" || step=="tab5")) || step=="march" || step=="tab3" || step=="talentArms" || step=="staffAppoint" || step=="genius" || step=="policyTrade" || step=="node新郑" || step=="month"){
+            if(minor || realms || (construction && (step=="holdingLabel宜阳" || step=="expand宜阳" || step=="capitalCity" || step=="enterCapital" || step=="tab5")) || step=="land睢阳" || step=="march" || step=="tab3" || step=="talentArms" || step=="staffAppoint" || step=="genius" || step=="policyTrade" || step=="node新郑" || step=="month"){
                 var image=ScreenCapture.CaptureScreenshotAsTexture();
                 File.WriteAllBytes(Path.Combine(dir,(realms?world.Eliminations.Count+"-":construction?"construction-":"")+step+".png"),image.EncodeToPNG());Destroy(image);
             }
@@ -321,8 +328,8 @@ public sealed partial class CampaignBoard : MonoBehaviour
             if(world.Cities["宜阳"].CityLevel!=2 || world.Nations[player].CapitalLandmarks[Landmark.ImperialRoad]!=2)throw new InvalidOperationException("Construction smoke did not complete both sites");
             Debug.Log("CONSTRUCTION_FLOW gate=2 imperialRoad=2");Application.Quit();yield break;
         }
-        if(world.Month!=1 || world.Cities["新郑"].Owner!=player || world.Nations[player].Policy!="Trade")throw new InvalidOperationException("Unexpected smoke result");
-        Debug.Log($"CAMPAIGN_FLOW month={world.Month} farm={world.Cities["新郑"].Owner} policy={world.Nations[player].Policy}");
+        if(completedFields!=1 || tab!=0 || selected!="新郑" || world.Month!=1 || world.Cities["新郑"].Owner!=(lastFieldWinner=="Han1"?player:"Zheng") || world.Nations[player].Policy!="Trade")throw new InvalidOperationException("Unexpected smoke result");
+        Debug.Log($"CAMPAIGN_FLOW battles={completedFields} month={world.Month} farm={world.Cities["新郑"].Owner} policy={world.Nations[player].Policy}");
         Application.Quit();
     }
 }

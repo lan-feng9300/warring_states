@@ -36,10 +36,10 @@ namespace Hexi
             var ink=C("252d29");var gold=C("d9b175");var paper=C("f3e4bf");var muted=C("c4c5aa");
             var h=Place("临战",canvas,0,0,1440,900);hud=h.gameObject;
             var top=Panel("战况",h,0,0,1440,78,ink);
-            Panel("朱印",top,25,17,42,43,C("a44834"));Label(top,"韓",25,14,42,46,28,paper,true,TextAnchor.MiddleCenter);
-            Label(top,"河西秋原",83,8,240,57,37,paper,true);Label(top,"野 战",255,26,95,31,17,gold);
+            Panel("朱印",top,25,17,42,43,C("a44834"));Label(top,Friendly,25,14,42,46,28,paper,true,TextAnchor.MiddleCenter);
+            Label(top,PlaceName,83,8,240,57,37,paper,true);Label(top,"野 战",255,26,95,31,17,gold);
             clock=Label(top,"",568,13,304,49,25,paper,false,TextAnchor.MiddleCenter);
-            Label(top,"魏",1348,16,55,43,29,C("df8c68"),true,TextAnchor.MiddleCenter);
+            Label(top,Hostile,1348,16,55,43,29,C("df8c68"),true,TextAnchor.MiddleCenter);
             Button(top,"敌军战况",939,14,165,50,ToggleIntel,true);
             weiCount=Label(top,"",1130,17,210,42,21,paper,false,TextAnchor.MiddleRight);
             Panel("细金边",top,0,76,1440,2,C("b49767"));
@@ -51,7 +51,7 @@ namespace Hexi
             hanCount=Label(bottom,"",30,9,225,53,24,paper,true);lastEvent=Label(bottom,"盾列迎敌　·　弓手候令",257,11,456,50,20,gold);
             pauseText=Button(bottom,"暂停",754,19,103,44,TogglePause);speedText=Button(bottom,"1×",869,19,80,44,()=>speed=speed==1?2:speed==2?.5f:1);
             zoomText=Button(bottom,"近观",961,19,98,44,()=>closeView=!closeView);
-            Button(bottom,"打开军令",1071,19,139,44,ToggleOrders);Button(bottom,"重开军议",1222,19,182,44,()=>UnityEngine.SceneManagement.SceneManager.LoadScene(0));
+            Button(bottom,"打开军令",1071,19,139,44,ToggleOrders);if(CampaignMatch.Current==null)Button(bottom,"重开军议",1222,19,182,44,()=>UnityEngine.SceneManagement.SceneManager.LoadScene(0));
             focus=Panel("战术聚光",h,0,0,1440,900,Color.white).gameObject;var fogRect=(RectTransform)focus.transform;fogRect.anchorMin=Vector2.zero;fogRect.anchorMax=Vector2.one;fogRect.offsetMin=fogRect.offsetMax=Vector2.zero;
             spot=new Material(Resources.Load<Shader>("BattleFocus"));focus.GetComponent<Image>().material=spot;
             focusText=Label(focus.transform,"",0,580,1440,112,67,gold,true,TextAnchor.MiddleCenter);focusText.fontStyle=FontStyle.Bold;
@@ -67,8 +67,8 @@ namespace Hexi
             breakBanner.gameObject.SetActive(false);
             var b=Panel("战前简报",canvas,54,70,481,721,ink);briefPanel=b.gameObject;
             Panel("卷边",b,0,0,481,5,C("ba915b"));
-            Label(b,"斥 候 急 报",31,22,275,37,18,gold);Panel("魏军军印",b,385,26,60,60,C("984633"));Label(b,"魏",385,24,60,63,36,paper,true,TextAnchor.MiddleCenter);
-            Label(b,"河西秋原",28,68,392,86,56,paper,true);Label(b,"韩军六千迎击魏军骑阵",32,150,419,40,22,muted);
+            Label(b,"斥 候 急 报",31,22,275,37,18,gold);Panel("魏军军印",b,385,26,60,60,C("984633"));Label(b,Hostile,385,24,60,63,36,paper,true,TextAnchor.MiddleCenter);
+            Label(b,PlaceName,28,68,392,86,56,paper,true);Label(b,Friendly+"军 "+input.Player.Squads.Sum(s=>s.Soldiers).ToString("N0")+" 人迎战"+Hostile+"军",32,150,419,40,22,muted);
             Panel("分隔",b,32,206,414,1,C("66715d"));Label(b,"敌军兵势",32,221,414,42,25,paper,true);
             briefCount=Label(b,"",32,267,424,36,19,muted);composition=Label(b,"",32,307,425,93,19,gold);
             briefDetail=Label(b,"",32,404,421,44,24,paper,true);
@@ -83,13 +83,13 @@ namespace Hexi
             composition.text=Row(3)+"　"+Row(2)+"\n"+Row(1)+"　"+Row(0)+"\n"+Row(4);
             briefDetail.text="阵法   "+data["Formation"]+"       主将   "+data["Personality"];
             scout.text="随军军师　·　谋略 "+Wisdom;
-            ambush.text=AmbushKnown?"已识破伏兵：后阵尚有一千魏骑待命。":"斥候未探明魏军后阵。";
+            ambush.text=CampaignMatch.Current!=null?"敌将："+input.Enemy.CommanderId:AmbushKnown?"已识破伏兵：后阵尚有一千魏骑待命。":"斥候未探明魏军后阵。";
         }
         void UpdateHud(){
             if(!started||finished!=null)return;RefreshOrders();
             clock.text=$"{sim.Tick/60:00} : {sim.Tick%60:00}    "+(sim.Complete?"终局":paused?"暂停":"交战");
             int Total(BattleSide side)=>sim.Squads.Where(s=>s.Side==side&&!s.Routed&&s.Flight==FlightFate.None).Sum(s=>s.Soldiers);
-            hanCount.text="韩　"+Total(BattleSide.Player).ToString("N0");RefreshLiveIntel();
+            hanCount.text=Friendly+"　"+Total(BattleSide.Player).ToString("N0");RefreshLiveIntel();
             speedText.text=speed+"×";pauseText.text=paused?"继续":"暂停";zoomText.text=closeView?"全阵":"近观";
             float rem=focusUntil-visualTime;focus.SetActive(rem>0 && visualTime-breakTime>1.15f);
             if(rem>0){var vp=eye.WorldToViewportPoint(focusPoint);spot.SetVector("_Center",new Vector4(vp.x,vp.y,0,0));spot.SetFloat("_Strength",.66f*Mathf.Clamp01(rem*4));

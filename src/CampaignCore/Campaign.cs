@@ -162,6 +162,21 @@ namespace WarringStates.CampaignCore
             return true;
         }
 
+        private Func<Army,Army,string,CampaignFieldResult>? fieldResolver;
+        public void AdvanceTurn(Func<Army,Army,string,CampaignFieldResult> resolve){
+            fieldResolver=resolve;
+            try{AdvanceTurn();}finally{fieldResolver=null;}
+        }
+
+        private void PostFieldLosses(Army army,FieldLosses losses){
+            army.Soldiers-=losses.Dead+losses.Light+losses.Heavy+losses.Captured+losses.Escaped;
+            Dead+=losses.Dead;
+            Queue(army,losses.Light,R.RecoveryMonths);
+            Queue(army,losses.Heavy,R.HeavyRecoveryMonths);
+            Nations[army.Nation].Prisoners+=losses.Captured;
+            Nations[army.Nation].Dispersed+=losses.Escaped;
+        }
+
         public void AdvanceTurn()
         {
             if (Turn % 9 == 0) QuarterlyAi();

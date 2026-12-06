@@ -16,10 +16,28 @@
         "com.unity.modules.imgui": "1.0.0"
       }
     },
+    "com.warringstates.battle-core": {
+      "version": "file:../../src/BattleCore",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {}
+    },
     "com.warringstates.campaign-core": {
       "version": "file:../../src/CampaignCore",
       "depth": 0,
       "source": "local",
+      "dependencies": {}
+    },
+    "com.warringstates.field-theatre": {
+      "version": "file:../../BattleTheatre/Assets/Theatre",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {}
+    },
+    "com.unity.modules.audio": {
+      "version": "1.0.0",
+      "depth": 0,
+      "source": "builtin",
       "dependencies": {}
     },
     "com.unity.modules.imageconversion": {
@@ -31,6 +49,12 @@
     "com.unity.modules.imgui": {
       "version": "1.0.0",
       "depth": 1,
+      "source": "builtin",
+      "dependencies": {}
+    },
+    "com.unity.modules.particlesystem": {
+      "version": "1.0.0",
+      "depth": 0,
       "source": "builtin",
       "dependencies": {}
     },

@@ -13,7 +13,8 @@ PlayerSettings:
   useOnDemandResources: 0
   accelerometerFrequency: 60
   companyName: DefaultCompany
-  productName: "\u6218\u56FD \xB7 \u5217\u56FD\u7FA4\u50CF 0.11.3"
+  productName: "\u6218\u56FD \xB7 \u5F3A\u56FD\u4E4B\u8DEF \xB7 \u884C\u519B\u4EE4
+    0.11.3"
   defaultCursor: {fileID: 0}
   cursorHotspot: {x: 0, y: 0}
   m_SplashScreenBackgroundColor: {r: 0.12156863, g: 0.12156863, b: 0.1254902, a: 1}
@@ -170,7 +171,7 @@ PlayerSettings:
   androidMaxAspectRatio: 2.4
   androidMinAspectRatio: 1
   applicationIdentifier:
-    Standalone: com.warringstates.realms29.courtportraits.v0113
+    Standalone: com.warringstates.campaign.march.v0113
   buildNumber:
     Standalone: 0
     VisionOS: 0

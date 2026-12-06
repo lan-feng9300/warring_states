@@ -21,7 +21,8 @@ namespace Hexi
             SceneManager.sceneLoaded+=Boot;
         }
         static void Boot(Scene scene,LoadSceneMode mode){
-            if(scene.name=="Field" && FindFirstObjectByType<Theatre>()==null)new GameObject("河西列阵").AddComponent<Theatre>();
+            if(scene.name!="Field" || FindFirstObjectByType<Theatre>()!=null)return;
+            SceneManager.SetActiveScene(scene);new GameObject("河西列阵").AddComponent<Theatre>();
         }
         readonly Dictionary<string,WarBand> bands=new Dictionary<string,WarBand>();
         readonly Dictionary<string,int> strength=new Dictionary<string,int>();
@@ -67,6 +68,11 @@ namespace Hexi
             rules.Units[(int)UnitType.Archer].Range=(decimal)data["ArcherRange"];
             input=new BattleInputSnapshot{BattleId="河西秋原",RulesVersion=rules.Version,Seed=(uint)data["Seed"],
                 Player=Army(true),Enemy=Army(false),Woodland=data["Woodland"].ToObject<CoverPatch[]>()};
+            if(CampaignMatch.Current!=null){
+                var match=CampaignMatch.Current;
+                match.Player.Muster(input.Player);match.Enemy.Muster(input.Enemy);
+                input.BattleId=match.Id;input.Seed=match.Seed;
+            }
             ambushTrial=captureDir!=null && Array.IndexOf(args,"--ambush-film")>=0;
             if(ambushTrial)SetTrialArmies();
             sim=new FieldBattleSimulation(rules,input);new AutumnPlain().Build(transform,input.Woodland);volley=new Volley(transform);
@@ -78,6 +84,7 @@ namespace Hexi
                 if(s.Id==input.Player.BatteryCrewId||s.Id==input.Enemy.BatteryCrewId)bands[s.Id].EquipBattery(engine);
             }
             CreateUI();Brief();FrameCamera(0);
+            if(CampaignMatch.Current!=null && args.Any(arg=>arg=="--capture-campaign" || arg=="--capture-construction" || arg=="--capture-minor" || arg=="--capture-realms"))StartCoroutine(CaptureCampaignMatch());
             if(captureDir!=null)StartCoroutine(ambushTrial?CaptureAmbushFilm():CaptureRun());
         }
         ArmyInput Army(bool han){
@@ -176,7 +183,7 @@ namespace Hexi
                 string command=b.Squad.Side==BattleSide.Player?input.Player.CommanderId:input.Enemy.CommanderId;
                 string foe=bands.TryGetValue(e.TargetSquadId??"",out var hit)?UnitName(hit.Squad):"敌阵";
                 Record(title,$"{command}所部{UnitName(b.Squad)}{(e.Reason=="林地伏骑侧后突袭"?"冲出林地，":"，")}{title}，直取敌方{foe}。",b.Destination,focusPoint);
-                focusUntil=visualTime+1.15f;shake=Mathf.Max(shake,.11f);lastEvent.text=$"第 {sim.Tick} 秒   {(b.Squad.Side==BattleSide.Player?"韩军":"魏军")} · {title}";
+                focusUntil=visualTime+1.15f;shake=Mathf.Max(shake,.11f);lastEvent.text=$"第 {sim.Tick} 秒   {(SideName(b.Squad.Side)+"军")} · {title}";
             }
             if(sim.Complete && !replaying)ShowResult();
         }

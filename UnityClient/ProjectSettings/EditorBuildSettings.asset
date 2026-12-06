@@ -8,5 +8,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Bootstrap.unity
     guid: 496bfc2f4d140457ab65e23f2e30a25e
+  - enabled: 1
+    path: Assets/Scenes/Field.unity
+    guid: 2610fd5f528d44e97ba6c0960879a518
   m_configObjects: {}
   m_UseUCBPForAssetBundles: 0

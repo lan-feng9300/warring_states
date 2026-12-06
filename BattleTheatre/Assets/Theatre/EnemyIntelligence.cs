@@ -35,9 +35,9 @@ namespace Hexi
             Panel("分隔",p,16,89,372,1,C("586052"));
             Label(p,"兵种",16,93,86,29,17,muted);
             int numberX=live?113:155;int shareX=live?200:295;
-            Label(p,live?"魏军":"人数",numberX,93,80,29,17,muted,false,TextAnchor.MiddleRight);
+            Label(p,live?Hostile+"军":"人数",numberX,93,80,29,17,muted,false,TextAnchor.MiddleRight);
             Label(p,"敌占比",shareX,93,82,29,17,muted,false,TextAnchor.MiddleRight);
-            if(live)Label(p,"韩军",291,93,92,29,17,muted,false,TextAnchor.MiddleRight);
+            if(live)Label(p,Friendly+"军",291,93,92,29,17,muted,false,TextAnchor.MiddleRight);
             for(int i=0;i<IntelNames.Length;i++){
                 int y=122+i*29;
                 shareBars[i]=Panel("占比",p,16,y+25,0,2,C("b57857"));
@@ -62,8 +62,8 @@ namespace Hexi
         }
         void RefreshIntel(int[] enemy,int[] own,bool live){
             int total=enemy.Sum();
-            intelTitle.text=live?"敌军战况 · 在场可见":AmbushKnown?"敌方 · 魏军（已核实）":"敌方 · 魏军（已探明）";
-            intelTotals.text=live?$"魏 {total:N0} 人　／　韩 {own.Sum():N0} 人":$"敌军兵力　{total:N0} 人";
+            intelTitle.text=live?"敌军战况 · 在场可见":AmbushKnown?"敌方 · "+Hostile+"军（已核实）":"敌方 · "+Hostile+"军（已探明）";
+            intelTotals.text=live?$"{Hostile} {total:N0} 人　／　{Friendly} {own.Sum():N0} 人":$"敌军兵力　{total:N0} 人";
             for(int i=0;i<enemy.Length;i++){
                 enemyNumbers[i].text=enemy[i].ToString("N0");ownNumbers[i].text=own[i].ToString("N0");
                 enemyShares[i].text=Share(enemy[i],total);

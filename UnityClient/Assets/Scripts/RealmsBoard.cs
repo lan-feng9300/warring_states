@@ -192,10 +192,27 @@ public sealed partial class CampaignBoard
             Label((n.Grain>=cfg.Rules.GrainReserve?"粮储充盈":"粮草紧张")+"   ·   "+(n.Silver>=cfg.Rules.SilverReserve?"库银充足":"军费吃紧"),1023,386,355,41,20,Teal,true);
             Label(string.Join("\n",start.Roster.Take(2).Select(p=>p.Name+" · "+p.Stars+"星 · "+(p.Id=="Commander"?"统军":"治政"))),1023,432,355,90,19,Ink);
         }
-        string move=force.To!=""?$"前往{force.To} · 余 {force.Remaining} 旬":force.At==id?"已驻本城":turns==0?"无可通行的进军路线":$"{turns} 旬  ·  {force.At} → "+string.Join(" → ",route);
+        bool marching=force.To!="";
+        string unitName=aId==player+"1"?"一军":"二军";
+        string blocked=world.Month>=18?"本局已结束":force.Soldiers<=0?"军团无兵":force.At==id?"已驻本城":
+            world.AtPeace(player,owner)?"当前停战":route.Length==0?"无通行路线":
+            world.Nations[player].Grain<force.Soldiers*cfg.Rules.MarchGrain?"粮草不足":"";
+        string move=marching?(force.Remaining>0?$"{unitName}正前往{force.To}，本段余 {force.Remaining} 旬":$"{unitName}正在{force.To}城下"):
+            blocked!=""?unitName+" · "+blocked:$"{turns} 旬  ·  {force.At} → "+string.Join(" → ",route);
         Label(move,1023,528,358,43,19,Ink,true);
-        Btn("switchArmy",aId==player+"1"?"一军 ⇄":"二军 ⇄",1023,575,103,44,()=>{army=aId==player+"1"?player+"2":player+"1";Draw();},false,world.Armies.ContainsKey(player+"2"));
-        Btn("march",own?"调军驻防":"出兵攻打此城",1133,575,236,44,()=>{Act(w=>w.Dispatch(aId,id),"已下达行军令","粮草或路线不足");if(world.Armies[aId].To!="")Departure();},true,route.Length>0);
+        Btn("switchArmy",unitName+" ⇄",1023,575,103,44,()=>{army=aId==player+"1"?player+"2":player+"1";Draw();},false,world.Armies.ContainsKey(player+"2"));
+        if(marching){
+            string next=force.To;
+            Btn("marchTurn","向"+next+" · 进一旬",1133,575,236,44,()=>{
+                selected=next;cityPreview=world.Cities[next].Owner==player;
+                Advance(1);
+            },true,world.Month<18);
+        }else{
+            Btn("march",blocked!=""?blocked:(own?"驻防":"攻打")+id,1133,575,236,44,()=>{
+                Act(w=>w.Dispatch(aId,id),unitName+"已向"+id+"出发，推进时间后抵达。","粮草或路线不足");
+                if(world.Armies[aId].To!="")Departure();
+            },blocked=="",blocked=="");
+        }
         if(!own){
             decimal quote=world.PeaceQuote(player,owner);
             Btn("peace","外交交涉 · 求和 "+quote+" 银",1023,629,346,44,()=>Act(w=>w.OfferPeace(player,owner,quote),"停战已生效","国库不足或议和冷却中"),false,!world.Allied(player,owner) && world.ForeignCandidates(player).Contains(owner) && world.PeaceWait(player,owner)==0);

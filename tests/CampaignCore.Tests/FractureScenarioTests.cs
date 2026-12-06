@@ -223,6 +223,28 @@ public class FractureScenarioTests
         w.Audit();
     }
 
+    [TestCase("Han1","Han")]
+    [TestCase("Zheng1","Zheng")]
+    [TestCase("","Zheng")]
+    public void FieldReportSettlesOnArrivalOnceAndHonoursTheOutcome(string winner,string owner){
+        var w=new Campaign(Config(),1011);
+        Assert.That(w.Dispatch("Han1","新郑"),Is.True);
+        int calls=0, strength=0;
+        for(int i=0;i<3;i++)w.AdvanceTurn((a,b,kind)=>{
+            Assert.That((a.Id,b.Id,kind),Is.EqualTo(("Han1","Zheng1","arrival")));
+            strength=a.Soldiers;calls++;
+            return new CampaignFieldResult{WinnerId=winner,
+                Attacker=new FieldLosses{Initial=100,Returned=75,Dead=2,Light=9,Heavy=6,Captured=3,Escaped=5},
+                Defender=new FieldLosses{Initial=b.Soldiers,Returned=b.Soldiers-1,Dead=1}};
+        });
+        Assert.That(calls,Is.EqualTo(1));
+        Assert.That(w.Cities["新郑"].Owner,Is.EqualTo(owner));
+        Assert.That(w.Armies["Han1"].Soldiers,Is.EqualTo(strength-25));
+        Assert.That(w.Injuries.Where(i=>i.Army=="Han1").Sum(i=>i.Count),Is.EqualTo(15));
+        Assert.That(w.Armies["Han1"].To,Is.Empty);
+        w.Audit();
+    }
+
     [Test]
     public void LastCityEliminatesZhengWhileWeiRelocatesAfterFirstLoss(){
         var w=new Campaign(Config(),1011);long opening=w.Population;

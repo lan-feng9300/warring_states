@@ -150,12 +150,27 @@ namespace WarringStates.CampaignCore
             }
         }
 
-        private Army Encounter(Army a, Army b, string kind)
+        private Army? Encounter(Army a, Army b, string kind)
         {
             var winner = Strength(a) > Strength(b) ? a : b;
             var loser = winner == a ? b : a;
             var id = Turn + "/" + Pair(a.Id, b.Id);
-            ApplyEncounter(id, winner.Id, loser.Id);
+            if (fieldResolver!=null && (a.Nation==PlayerNation || b.Nation==PlayerNation)){
+                var result=fieldResolver(a,b,kind);
+                result.Attacker.Validate(a.Soldiers);
+                result.Defender.Validate(b.Soldiers);
+                if(result.WinnerId!="" && result.WinnerId!=a.Id && result.WinnerId!=b.Id)throw new ArgumentException("Unknown winning army");
+                if(!battles.Add(id))throw new InvalidOperationException("Duplicate field engagement: "+id);
+                PostFieldLosses(a,result.Attacker);
+                PostFieldLosses(b,result.Defender);
+                if(result.WinnerId==""){
+                    CancelMove(a);CancelMove(b);
+                    Events.Add($"{Turn} {kind} draw {a.Id} {b.Id}");
+                    return null;
+                }
+                winner=result.WinnerId==a.Id?a:b;
+                loser=winner==a?b:a;
+            }else ApplyEncounter(id, winner.Id, loser.Id);
             Events.Add($"{Turn} {kind} {winner.Id} {loser.Id}");
             var contested = loser.To == "" ? loser.At : loser.To;
             CancelMove(loser);

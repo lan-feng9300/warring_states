@@ -60,6 +60,26 @@ namespace Hexi
             ExecuteEvents.Execute(handle,e,ExecuteEvents.beginDragHandler);e.position=to;
             ExecuteEvents.Execute(handle,e,ExecuteEvents.dragHandler);ExecuteEvents.Execute(handle,e,ExecuteEvents.endDragHandler);
         }
+        IEnumerator CaptureCampaignMatch(){
+            yield return new WaitForSecondsRealtime(.4f);
+            var events=EventSystem.current;
+            smokeMouse=events.gameObject.AddComponent<TheatreSmokeMouse>();
+            events.GetComponent<StandaloneInputModule>().inputOverride=smokeMouse;
+            Press(briefPanel.transform,"点兵布阵   →");yield return null;
+            Press(deploymentPanel,"鸣鼓开战");
+            while(!sim.Complete){
+                for(int i=0;i<8 && !sim.Complete;i++){Advance();StepVisuals(1,1);}
+                yield return null;
+            }
+            var dir=Environment.GetEnvironmentVariable("CAMPAIGN_SCREENSHOTS");
+            if(!string.IsNullOrEmpty(dir)){
+                yield return new WaitForEndOfFrame();
+                var shot=ScreenCapture.CaptureScreenshotAsTexture();
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir,"field-result.png"),shot.EncodeToPNG());Destroy(shot);
+            }
+            Debug.Log($"CAMPAIGN_FIELD id={input.BattleId} player={input.Player.CommanderId} enemy={input.Enemy.CommanderId} outcome={sim.Report().Outcome}");
+            Press(resultSheet,"结算并返回地图");
+        }
         IEnumerator CaptureRun(){
             yield return new WaitForSecondsRealtime(.6f);
             var events=EventSystem.current;

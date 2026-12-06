@@ -1,0 +1,7 @@
+{
+  "name": "FieldTheatre",
+  "references": [
+    "BattleCore",
+    "Unity.ugui"
+  ]
+}

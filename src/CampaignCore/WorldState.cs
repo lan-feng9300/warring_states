@@ -2,6 +2,21 @@ using System.Collections.Generic;
 
 namespace WarringStates.CampaignCore
 {
+    public sealed class FieldLosses
+    {
+        public int Initial, Returned, Dead, Light, Heavy, Captured, Escaped;
+        public void Validate(int available){
+            if(Initial<=0 || Initial>available || Returned<0 || Dead<0 || Light<0 || Heavy<0 || Captured<0 || Escaped<0 ||
+                (long)Returned+Dead+Light+Heavy+Captured+Escaped!=Initial)
+                throw new System.ArgumentException("Invalid field casualty ledger");
+        }
+    }
+    public sealed class CampaignFieldResult
+    {
+        public string WinnerId="";
+        public FieldLosses Attacker=new FieldLosses(), Defender=new FieldLosses();
+    }
+
     public sealed class Nation
     {
         public NationTier Tier {get;internal set;}

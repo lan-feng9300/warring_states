@@ -58,7 +58,7 @@ namespace Hexi
             var board=Panel("编制与库存",p,1004,112,404,274,ink);
             var jade=C("a6d4c7");
             Panel("卷边",board,0,0,404,3,jade);
-            Label(board,"我方 · 韩军兵籍",18,8,368,40,25,cream,true);
+            Label(board,"我方 · "+Friendly+"军兵籍",18,8,368,40,25,cream,true);
             for(int i=0;i<IntelNames.Length;i++){
                 int x=12+i*76;
                 Label(board,IntelNames[i],x,52,74,27,18,cream,false,TextAnchor.MiddleCenter);
