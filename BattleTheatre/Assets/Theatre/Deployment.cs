@@ -196,6 +196,7 @@ namespace Hexi
             BindSimulation();
             BuildIntelPanel((RectTransform)hud.transform,true);
             Button(intelPanel,"收起",305,10,80,37,ToggleIntel);
+            intelPanel.gameObject.SetActive(false);
             deploymentPanel.gameObject.SetActive(false);preparing=false;return true;
         }
         void BindSimulation(){

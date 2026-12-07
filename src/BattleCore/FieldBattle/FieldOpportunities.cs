@@ -53,7 +53,7 @@ namespace WarringStates.BattleCore.FieldBattle
                         break;
                     case UnitType.Archer:
                         if (!InRange(s, f) || Melee(s, f) || Covered(s, f) || s.Moved) continue;
-                        action = "射界已开，弓兵可齐射";
+                        action = "已锁定，静止可自行齐射";
                         remaining = Math.Max(1, rule.Prepare - (s.PreparedTarget == f ? s.Prepared : 0));
                         break;
                     default:
@@ -74,12 +74,13 @@ namespace WarringStates.BattleCore.FieldBattle
         public bool IsExecuting(FieldSquad actor, string commandId) =>
             actor.LocalCommandId == commandId && actor.Local.HasValue && Tick >= actor.LocalFrom && Tick < actor.LocalUntil;
 
-        public string DescribeAction(FieldSquad actor)
+        public string DescribeAction(FieldSquad actor, Func<string, string>? formationName = null)
         {
+            string Name(string? id) => id == null ? "" : formationName?.Invoke(id) ?? id;
             if (actor.PursuitTarget != null && InPursuit) return "追赶帅旗";
             if (actor.Local.HasValue && Tick < actor.LocalUntil)
             {
-                string order = actor.Local == CommandType.Charge ? "突击 " + actor.OrderedTarget :
+                string order = actor.Local == CommandType.Charge ? "突击 " + Name(actor.OrderedTarget) :
                     actor.Local == CommandType.Hold ? "就地坚守" : "回撤";
                 return Tick < actor.LocalFrom ? "准备" + order : order;
             }
@@ -87,7 +88,7 @@ namespace WarringStates.BattleCore.FieldBattle
             if (actor.AwaitingArrival) return "增援途中";
             if (actor.Bracing) return "架枪迎敌";
             if (actor.Moving) return "机动中";
-            return actor.Target != null && !actor.Target.Concealed ? "对敌 " + actor.Target.Id : "待敌";
+            return actor.Target != null && !actor.Target.Concealed ? "对敌 " + Name(actor.Target.Id) : "待敌";
         }
 
         public string DescribeContact(FieldSquad actor, FieldSquad target)

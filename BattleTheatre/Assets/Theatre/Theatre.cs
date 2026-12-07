@@ -75,6 +75,7 @@ namespace Hexi
             }
             ambushTrial=captureDir!=null && Array.IndexOf(args,"--ambush-film")>=0;
             if(ambushTrial)SetTrialArmies();
+            NameFormations(input.Player,Friendly);NameFormations(input.Enemy,Hostile);
             sim=new FieldBattleSimulation(rules,input);new AutumnPlain().Build(transform,input.Woodland);volley=new Volley(transform);
             var blur=Cutout.Haze();fallen=new FieldCasualties(transform,blur);var mist=new Material(Shader.Find("Sprites/Default"));mist.mainTexture=blur.texture;
             var sprites=new Dictionary<(UnitType,bool),Sprite[]>();var flags=new[]{Cutout.Flag(false),Cutout.Flag(true)};var engine=Cutout.Catapult();
@@ -118,7 +119,11 @@ namespace Hexi
         }
         void Advance(){
             if(sim.Complete)return;
-            if(!replaying && pending!=null)orders.Add(pending);
+            if(!replaying && pending!=null){
+                orders.Add(pending);
+                if(pending.Type==CommandType.Charge && pending.SquadId!=null)
+                    previousAim[pending.Id]=bands[pending.SquadId].Squad.TargetId;
+            }
             var result=sim.Advance(replaying?OrdersAt(sim.Tick+1):pending==null?Array.Empty<BattleCommand>():new[]{pending});
             if(diagnostic!=null && !replaying){
                 diagnostic.WriteLine(JsonConvert.SerializeObject(result));
@@ -144,14 +149,14 @@ namespace Hexi
                     if(pending.Type==CommandType.EnterWoodland)sentToWood=true;
                     if(pending.Type==CommandType.Charge && bands.TryGetValue(pending.SquadId,out var actor) && actor.Squad.Unit==UnitType.Cavalry)sentToWood=false;
                     lastEvent.text=pending.Type==CommandType.Charge && pending.SquadId!=null
-                        ?$"{pending.SquadId} 领命 → {pending.TargetSquadId}":"军令已受理";
+                        ?$"{FormationName(pending.SquadId)} 领命 → {FormationName(pending.TargetSquadId)}":"军令已受理";
                 }else if(feedback!=null)lastEvent.text=feedback.Reason;
                 pending=null;
             }
             foreach(var b in bands.Values){
                 var s=b.Squad;b.From=b.Position;b.Destination=FieldPoint((float)s.X,(float)s.Y);
                 int lost=strength[s.Id]-s.Soldiers;strength[s.Id]=s.Soldiers;
-                if(lost>=rules.Tactics.HeavyLoss)Record("阵线重创",$"{SideName(s.Side)}军{UnitName(s)}一息折损 {lost} 人。",b.Destination,b.Destination);
+                if(lost>=rules.Tactics.HeavyLoss)Record("阵线重创",$"{FormationName(s.Id)}一息折损 {lost} 人。",b.Destination,b.Destination);
                 var contact=s.Active?bands.Values.FirstOrDefault(v=>v.Squad.Active && !v.Squad.Concealed && !s.Concealed && v.Squad.Side!=s.Side &&
                     Math.Abs(v.Squad.X-s.X)<=2*rules.Tactics.HalfWidth+.25m && Math.Abs(v.Squad.Y-s.Y)<=2*rules.Tactics.HalfDepth+.25m):null;
                 b.SetContact(contact==null?Vector2.zero:FieldPoint((float)contact.Squad.X,(float)contact.Squad.Y)-b.Destination);
@@ -182,16 +187,16 @@ namespace Hexi
                 }
                 if(e.Type=="CavalryContact" && bands.TryGetValue(e.TargetSquadId,out var struck)){
                     volley.Clash(struck.Destination);shake=.19f;
-                    Record("骑兵冲阵",$"{SideName(b.Squad.Side)}军骑队 {b.Squad.Id} 冲击{UnitName(struck.Squad)}。",b.Destination,struck.Destination);
-                    if(b.Squad.Side==BattleSide.Player){caption="骑兵冲阵";focusPoint=struck.Destination;focusUntil=visualTime+.9f;lastEvent.text=$"{b.Squad.Id} 冲入 {struck.Squad.Id} 阵前";}
+                    Record("骑兵冲阵",$"{FormationName(b.Squad.Id)}冲击{FormationName(struck.Squad.Id)}。",b.Destination,struck.Destination);
+                    if(b.Squad.Side==BattleSide.Player){caption="骑兵冲阵";focusPoint=struck.Destination;focusUntil=visualTime+.9f;lastEvent.text=$"{FormationName(b.Squad.Id)} 冲入 {FormationName(struck.Squad.Id)} 阵前";}
                 }
                 if(e.Type=="ChargeBlocked" && bands.TryGetValue(e.TargetSquadId,out var stopped) && stopped.Squad.Side==BattleSide.Player){
-                    caption="冲锋受阻";focusPoint=b.Destination;focusUntil=visualTime+1;lastEvent.text=$"{stopped.Squad.Id} 被正面枪阵截住";
+                    caption="冲锋受阻";focusPoint=b.Destination;focusUntil=visualTime+1;lastEvent.text=$"{FormationName(stopped.Squad.Id)} 被正面枪阵截住";
                 }
                 if(e.Type=="ChargeBlocked")Record("拒马拦截",$"{SideName(b.Squad.Side)}军枪列迎住正面骑阵。",b.Destination,b.Destination);
                 if((e.Type=="Panic" || e.Type=="ReserveArrival") && bands.TryGetValue(e.TargetSquadId,out var affected)){
                     var name=e.Type=="Panic"?"友军动摇":"预备增援";
-                    lastEvent.text=$"{name}　{affected.Squad.Id} 士气 {e.MoraleDelta:+0.#;-0.#;0}";
+                    lastEvent.text=$"{name}　{FormationName(affected.Squad.Id)} 士气 {e.MoraleDelta:+0.#;-0.#;0}";
                     Record(name,lastEvent.text,b.Destination,affected.Destination);
                 }
                 string title=e.Type switch{"Archer"=>"万箭齐发","Spear"=>"拒马反击","Cavalry"=>"侧后破阵","Shield"=>"重步压阵",_=>null};
@@ -204,10 +209,19 @@ namespace Hexi
                     if(b.Squad.Side==BattleSide.Enemy && f.Squad.Routed)breakBanner.text="侧后破阵！我阵溃散";
                 }
                 string command=b.Squad.Side==BattleSide.Player?input.Player.CommanderId:input.Enemy.CommanderId;
-                string foe=bands.TryGetValue(e.TargetSquadId??"",out var hit)?UnitName(hit.Squad):"敌阵";
+                string foe=bands.TryGetValue(e.TargetSquadId??"",out var hit)?FormationName(hit.Squad.Id):"敌阵";
                 bool directed=e.ContributingCommandIds.Any(id=>orders.Any(o=>o.Id==id));
                 string action=directed?"我方军令参与":"编队执行";
-                Record(title,$"{action} · {command}所部{UnitName(b.Squad)}{(e.Reason=="林地伏骑侧后突袭"?"冲出林地，":"，")}{title}，直取{foe} {e.TargetSquadId}，士气 {e.MoraleDelta:0.#}、阵型 {e.FormationDelta:0.#}。",b.Destination,focusPoint,
+                if(e.Type=="Archer"){
+                    var targetOrder=orders.LastOrDefault(o=>o.Type==CommandType.Charge &&
+                        o.SquadId==e.SourceSquadId && e.ContributingCommandIds.Contains(o.Id));
+                    bool redirected=targetOrder!=null && previousAim[targetOrder.Id]!=targetOrder.TargetSquadId &&
+                        e.TargetSquadId==targetOrder.TargetSquadId;
+                    directed=redirected || orders.Any(o=>o.Type==CommandType.Breakthrough && e.ContributingCommandIds.Contains(o.Id));
+                    action=redirected?"按改令目标齐射":targetOrder!=null && targetOrder.TargetSquadId==e.TargetSquadId?
+                        "沿原目标自行齐射":"编队自行齐射";
+                }
+                Record(title,$"{action} · {command}所部{FormationName(b.Squad.Id)}{(e.Reason=="林地伏骑侧后突袭"?"冲出林地，":"，")}{title}，直取{foe}，士气 {e.MoraleDelta:0.#}、阵型 {e.FormationDelta:0.#}。",b.Destination,focusPoint,
                     -e.MoraleDelta-e.FormationDelta,directed);
                 focusUntil=visualTime+1.15f;shake=Mathf.Max(shake,.11f);lastEvent.text=$"第 {sim.Tick} 秒   {(SideName(b.Squad.Side)+"军")} · {title}";
             }

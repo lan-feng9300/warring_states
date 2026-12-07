@@ -19,6 +19,7 @@ namespace Hexi
         }
         readonly List<Moment> film=new List<Moment>();
         readonly List<BattleCommand> orders=new List<BattleCommand>();
+        readonly Dictionary<string,string> previousAim=new Dictionary<string,string>();
         readonly Dictionary<string,Queue<Vector2>> stoneAim=new Dictionary<string,Queue<Vector2>>();
         int[] featured=Array.Empty<int>();bool showAll;
         int[] ClipSet()=>showAll?Enumerable.Range(0,film.Count).ToArray():featured;
@@ -34,7 +35,18 @@ namespace Hexi
         string Hostile=>CampaignMatch.Current?.Enemy.Nation??"魏";
         string PlaceName=>CampaignMatch.Current?.Site??"河西秋原";
         string SideName(BattleSide s)=>s==BattleSide.Player?Friendly:Hostile;
-        string UnitName(FieldSquad s)=>s.Id==input.Player.BatteryCrewId||s.Id==input.Enemy.BatteryCrewId?"砲队":TroopNames[(int)s.Unit]+"阵";
+        readonly Dictionary<string,string> formationNames=new Dictionary<string,string>();
+        string FormationName(string id)=>formationNames[id];
+        void NameFormations(ArmyInput army,string nation){
+            var counts=new int[IntelNames.Length];
+            foreach(var squad in army.Squads){
+                int category=Category(squad.Id,squad.Unit,army.BatteryCrewId);
+                int number=++counts[category];
+                string ordinal=number<=10?"一二三四五六七八九十"[number-1].ToString():number.ToString();
+                string troop=category==4?"砲":TroopNames[category];
+                formationNames.Add(squad.Id,nation+troop+ordinal+"队");
+            }
+        }
         void Record(string title,string text,Vector2 from,Vector2 to,decimal shock=0,bool directed=false){
             if(!replaying)film.Add(new Moment{Tick=sim.Tick,Title=title,Comment=text,Source=from,Target=to,Shock=shock,Directed=directed});
         }
@@ -80,7 +92,8 @@ namespace Hexi
             var list=ClipSet();var current=Math.Max(0,Array.IndexOf(list,clip));
             var index=(current+delta+list.Length)%list.Length;clip=list[index];var m=film[clip];
             switchList.text=showAll?"查看精选":"全部纪事（"+film.Count+"）";
-            resultSelection.text=$"{(showAll?"战场纪事":"本场精选")}　{index+1} / {list.Length}\n第 {m.Tick} 秒　{m.Title}";
+            string detail=m.Title=="万箭齐发"?"　"+m.Comment.Split('·')[0].Trim():"";
+            resultSelection.text=$"{(showAll?"战场纪事":"本场精选")}　{index+1} / {list.Length}\n第 {m.Tick} 秒　{m.Title}"+detail;
         }
         void PlayClip(){
             if(film.Count==0||finished==null)return;

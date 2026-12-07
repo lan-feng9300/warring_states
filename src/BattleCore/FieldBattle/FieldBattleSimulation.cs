@@ -26,6 +26,8 @@ namespace WarringStates.BattleCore.FieldBattle
         public uint RandomState => random.State;
         public IReadOnlyList<FieldSquad> Squads { get; }
         public decimal Authority(BattleSide side) => Army(side).Authority;
+        public Stance CurrentStance(BattleSide side) => Army(side).Stance;
+        public int StanceReadyAt(BattleSide side) => Army(side).NextStance;
         public int LocalReadyAt(BattleSide side) => Army(side).NextLocal;
 
         public FieldBattleSimulation(FieldRules rules, BattleInputSnapshot input)

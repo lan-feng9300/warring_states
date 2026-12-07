@@ -17,6 +17,9 @@ namespace Hexi
         int cueTick = -1;
         bool showHighlights=true;
         Text highlightSetting;
+        Text stanceStatus;
+        readonly Button[] stanceButtons=new Button[3];
+        static readonly string[] stanceNames={"稳守","强攻","包抄","撤退"};
         readonly Text[] notices=new Text[8];Material spot;
         static Color C(string s)=>Cutout.Ink(s);
         RectTransform Place(string name,Transform parent,float x,float y,float w,float h){
@@ -59,7 +62,15 @@ namespace Hexi
             Across(top);Across(bottom);
             top.GetComponent<Image>().raycastTarget=bottom.GetComponent<Image>().raycastTarget=true;
             BuildSelection(h);
-            hanCount=Label(bottom,"",30,9,225,53,24,paper,true);lastEvent=Label(bottom,"盾列迎敌　·　弓手候令",257,11,456,50,20,gold);
+            hanCount=Label(bottom,"",24,3,285,35,23,paper,true);
+            lastEvent=Label(bottom,"盾列迎敌　·　弓手候令",24,37,294,42,17,gold);
+            stanceStatus=Label(bottom,"",335,0,400,31,18,gold);
+            for(int i=0;i<stanceButtons.Length;i++){
+                var stance=(Stance)i;
+                var label=Button(bottom,stanceNames[i],335+i*130,32,120,43,
+                    ()=>{if(pending==null)SubmitOrder(CommandType.SetStance,stance,null,null);});
+                stanceButtons[i]=label.GetComponentInParent<Button>();
+            }
             pauseText=Button(bottom,"暂停",754,19,103,44,TogglePause);speedText=Button(bottom,"1×",869,19,80,44,()=>speed=speed==1?2:speed==2?.5f:1);
             zoomText=Button(bottom,"近观",961,19,98,44,()=>closeView=!closeView);
             Button(bottom,"打开军令",1071,19,139,44,ToggleOrders);if(CampaignMatch.Current==null)Button(bottom,"重开军议",1222,19,182,44,()=>UnityEngine.SceneManagement.SceneManager.LoadScene(0));
@@ -88,7 +99,8 @@ namespace Hexi
             briefCount=Label(b,"",32,267,424,36,19,muted);composition=Label(b,"",32,307,425,93,19,gold);
             briefDetail=Label(b,"",32,404,421,44,24,paper,true);
             scout=Label(b,"",32,476,414,35,18,muted);ambush=Label(b,"",32,517,414,70,22,paper);
-            Button(b,"更换军师",32,628,154,55,()=>{scouted=!scouted;Brief();});Button(b,"点兵布阵   →",200,628,245,55,OpenDeployment,true);
+            if(CampaignMatch.Current==null)Button(b,"更换军师",32,628,154,55,()=>{scouted=!scouted;Brief();});
+            Button(b,"点兵布阵   →",200,628,245,55,OpenDeployment,true);
         }
         void Brief(){
             hud.SetActive(false);briefPanel.SetActive(true);
@@ -96,15 +108,27 @@ namespace Hexi
             briefCount.text=(AmbushKnown?"核实兵力　":"已探明兵力　")+total.ToString("N0")+" 人";
             string Row(int i)=>$"{IntelNames[i]} {known[i]:N0}（{Share(known[i],total)}）";
             composition.text=Row(3)+"　"+Row(2)+"\n"+Row(1)+"　"+Row(0)+"\n"+Row(4);
+            if(CampaignMatch.Current!=null){
+                briefDetail.text=Hostile+"军主将　"+input.Enemy.CommanderId;
+                scout.text=Friendly+"军主将　"+input.Player.CommanderId;
+                ambush.text="已探明首发编队　"+ShapeNames[(int)input.Enemy.Shape];
+                return;
+            }
             briefDetail.text="阵法   "+data["Formation"]+"       主将   "+data["Personality"];
             scout.text="随军军师　·　谋略 "+Wisdom;
-            ambush.text=CampaignMatch.Current!=null?"敌将："+input.Enemy.CommanderId:AmbushKnown?"已识破伏兵：后阵尚有一千魏骑待命。":"斥候未探明魏军后阵。";
+            ambush.text=AmbushKnown?"已识破伏兵：后阵尚有一千魏骑待命。":"斥候未探明魏军后阵。";
         }
         void UpdateHud(){
             if(!started||finished!=null)return;RefreshOrders();RefreshTacticalCues();RefreshSelection();
             clock.text=$"{sim.Tick/60:00} : {sim.Tick%60:00}    "+(sim.Complete?"终局":paused?"暂停":sim.InPursuit?"追捕":"交战");
             int Total(BattleSide side)=>sim.Squads.Where(s=>s.Side==side&&!s.Routed&&s.Flight==FlightFate.None).Sum(s=>s.Soldiers);
             hanCount.text=Friendly+"　"+Total(BattleSide.Player).ToString("N0");RefreshLiveIntel();
+            var stance=sim.CurrentStance(BattleSide.Player);
+            int wait=Math.Max(0,sim.StanceReadyAt(BattleSide.Player)-sim.Tick-1);
+            stanceStatus.text="全军 · "+stanceNames[(int)stance]+(wait>0?$"　切换冷却 {wait} 秒":"");
+            for(int i=0;i<stanceButtons.Length;i++)
+                stanceButtons[i].interactable=i!=(int)stance && stance!=Stance.Withdraw &&
+                    wait==0 && pending==null && !sim.InPursuit && !sim.Complete;
             speedText.text=CommandSpeed+"×";pauseText.text=paused?"继续":"暂停";zoomText.text=closeView?"全阵":"近观";
             float rem=focusUntil-visualTime;focus.SetActive(showHighlights && selectedBand==null && rem>0 && visualTime-breakTime>1.15f);
             if(rem>0){var vp=eye.WorldToViewportPoint(focusPoint);spot.SetVector("_Center",new Vector4(vp.x,vp.y,0,0));spot.SetFloat("_Strength",.66f*Mathf.Clamp01(rem*4));

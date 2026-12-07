@@ -16,14 +16,16 @@ namespace Hexi
         readonly RectTransform[] shareBars=new RectTransform[5];
         int intelTick=-1;
         int Wisdom=>scouted?(int)data["Strategy"]:52;
-        bool AmbushKnown=>Wisdom>=(int)data["RevealAt"];
+        bool AmbushKnown=>CampaignMatch.Current==null && Wisdom>=(int)data["RevealAt"];
         static int Category(string id,UnitType unit,string crew)=>id==crew?4:(int)unit;
         static int[] MusterCounts(SquadFixture[] squads,string crew,string unknown=null){
             var counts=new int[IntelNames.Length];
             foreach(var s in squads)if(s.Id!=unknown)counts[Category(s.Id,s.Unit,crew)]+=s.Soldiers;
             return counts;
         }
-        int[] ScoutedCounts()=>MusterCounts(input.Enemy.Squads,input.Enemy.BatteryCrewId,AmbushKnown?null:(string)data["HiddenId"]);
+        int[] ScoutedCounts()=>CampaignMatch.Current!=null
+            ? MusterCounts(input.Enemy.Squads.Where(s=>s.Role!=SquadRole.Reserve).ToArray(),input.Enemy.BatteryCrewId)
+            : MusterCounts(input.Enemy.Squads,input.Enemy.BatteryCrewId,AmbushKnown?null:(string)data["HiddenId"]);
         static string Share(int count,int total)=>total==0?"—":(100m*count/total).ToString("0.#")+"%";
 
         void BuildIntelPanel(RectTransform parent,bool live){

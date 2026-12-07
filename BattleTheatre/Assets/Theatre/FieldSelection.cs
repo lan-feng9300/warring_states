@@ -15,7 +15,8 @@ namespace Hexi
         RectTransform pickSurface, selectionBar, sightLine;
         Text selectionTitle, selectionDetail, selectionState, actorTag, targetTag, selectionClock, receipt;
         Button attackButton, holdButton, fallBackButton;
-        bool slowSelection=true;
+        bool slowSelection=true,volleySelection;
+        bool KeepVolley=>volleySelection && markedBand!=null && selectedBand.Squad.TargetId==markedBand.Squad.Id;
         sealed class OrderReceipt {
             public BattleCommand Order;
             public string Message;
@@ -65,9 +66,9 @@ namespace Hexi
         }
 
         Text Marker(string title,Color color){
-            var chip=Panel(title,pickSurface,0,0,104,29,color);
+            var chip=Panel(title,pickSurface,0,0,155,29,color);
             chip.pivot=new Vector2(.5f,0);
-            return Label(chip,title,0,0,104,29,16,Color.white,false,TextAnchor.MiddleCenter);
+            return Label(chip,title,0,0,155,29,16,Color.white,false,TextAnchor.MiddleCenter);
         }
 
         Button ActionButton(string title,int x,CommandType type){
@@ -96,7 +97,7 @@ namespace Hexi
                 if(nearest.Squad.Id==input.Player.BatteryCrewId){
                     ClearSelection();receipt.text="固定砲位自行选敌与装填";return;
                 }
-                selectedBand=nearest;markedBand=null;
+                selectedBand=nearest;markedBand=null;volleySelection=false;
                 if(intelPanel!=null)intelPanel.gameObject.SetActive(false);
             }else if(selectedBand!=null)markedBand=nearest;
             else {receipt.text="先点己方编队，再点可见敌队";return;}
@@ -104,7 +105,7 @@ namespace Hexi
         }
 
         void ClearSelection(){
-            selectedBand=null;markedBand=null;
+            selectedBand=null;markedBand=null;volleySelection=false;
             selectionBar.gameObject.SetActive(false);
             actorTag.transform.parent.gameObject.SetActive(false);
             targetTag.transform.parent.gameObject.SetActive(false);
@@ -122,7 +123,7 @@ namespace Hexi
             rect.gameObject.SetActive(band!=null);
             if(band==null)return;
             rect.anchoredPosition=LabelPosition(band);
-            tag.text=title+" "+band.Squad.Id;
+            tag.text=title+" "+FormationName(band.Squad.Id);
         }
 
         void RefreshSelection(){
@@ -148,14 +149,16 @@ namespace Hexi
             }
             int wait=Math.Max(0,sim.LocalReadyAt(BattleSide.Player)-sim.Tick-1);
             selectionClock.text=slowSelection?"选队慢速  ·  开":"选队慢速  ·  关";
-            selectionTitle.text=$"{UnitName(s)} {s.Id}　{s.Soldiers} 人　士气 {s.Morale:0}　阵型 {s.Formation:0}　精力 {s.Energy:0}";
-            selectionState.text="当前 · "+sim.DescribeAction(s);
+            selectionTitle.text=$"{FormationName(s.Id)}　{s.Soldiers} 人　士气 {s.Morale:0}　阵型 {s.Formation:0}　精力 {s.Energy:0}";
+            selectionState.text="当前 · "+sim.DescribeAction(s,FormationName);
             string hint=markedBand==null?"点选敌阵预览突击":sim.InPursuit?"帅旗撤退，追兵需实际赶到":
                 sim.DescribeContact(s,markedBand.Squad);
-            selectionDetail.text=(markedBand==null?"":markedBand.Squad.Id+"　")+hint+
+            selectionDetail.text=(markedBand==null?"":FormationName(markedBand.Squad.Id)+"　")+hint+
                 (wait>0?$"　·　局部令冷却 {wait} 秒":"　·　可下令");
+            if(KeepVolley)selectionDetail.text="已瞄准"+FormationName(markedBand.Squad.Id)+"　·　保持无需发令，也可点其他敌队改令";
+            attackButton.GetComponentInChildren<Text>().text=KeepVolley?"保持瞄准":volleySelection?"改点突击":"突击目标";
             holdButton.interactable=fallBackButton.interactable=wait==0 && !sim.InPursuit && pending==null;
-            attackButton.interactable=wait==0 && markedBand!=null && pending==null;
+            attackButton.interactable=KeepVolley || (wait==0 && markedBand!=null && pending==null);
         }
 
         void ShowOrderHistory(Text text,int step){
@@ -165,6 +168,7 @@ namespace Hexi
 
         void SendSelection(CommandType type){
             RefreshSelection();
+            if(type==CommandType.Charge && KeepVolley){ClearSelection();return;}
             if(selectedBand==null || pending!=null || sim.Tick+1<sim.LocalReadyAt(BattleSide.Player) ||
                 (type==CommandType.Charge && markedBand==null))return;
             var target=type==CommandType.Charge?markedBand.Squad.Id:null;
@@ -177,7 +181,7 @@ namespace Hexi
                 var response=result.Events.FirstOrDefault(e=>(e.Type=="Accepted" || e.Type=="Rejected") &&
                     e.ContributingCommandIds.Contains(pending.Id));
                 if(response!=null){
-                    var subject=pending.SquadId??"全军";
+                    var subject=pending.SquadId==null?"全军":FormationName(pending.SquadId);
                     string action=pending.Type switch {
                         CommandType.Charge=>sim.InPursuit?"追捕":"突击", CommandType.Hold=>"坚守",CommandType.FallBack=>"回撤",
                         CommandType.DeployReserve=>"增援",CommandType.EnterWoodland=>"入林",CommandType.Feint=>"疑兵",
@@ -185,7 +189,7 @@ namespace Hexi
                         _=>pending.Stance switch {Stance.Assault=>"强攻",Stance.Flank=>"侧翼包抄",Stance.Withdraw=>"撤退",_=>"稳守"}
                     };
                     string message=$"第 {sim.Tick} 秒　{subject} {action}"+
-                        (pending.TargetSquadId==null?"":" → "+pending.TargetSquadId);
+                        (pending.TargetSquadId==null?"":" → "+FormationName(pending.TargetSquadId));
                     message+=response.Type=="Rejected"?"　未受理 · "+response.Reason:"　已领命";
                     displayedReceipt=new OrderReceipt{Order=pending,Message=message};
                     commandHistory.Add(displayedReceipt);
@@ -202,12 +206,12 @@ namespace Hexi
                 if(sim.IsExecuting(actor,order.Id)){
                     foreach(var hit in sim.LastImpacts){
                         if(hit.Source!=actor.Id || hit.Kind==ImpactKind.Stone)continue;
-                        note=$"第 {sim.Tick} 秒实际命中 {hit.Target}，减员 {hit.Lost}";break;
+                        note=$"第 {sim.Tick} 秒实际命中 {FormationName(hit.Target)}，减员 {hit.Lost}";break;
                     }
                 }else note="本令期间未造成整数减员";
                 if(note==null && (sim.InPursuit || sim.Complete || !actor.Active))note="接战结束，未造成整数减员";
                 if(note==null)continue;
-                item.Message=$"第 {order.Tick} 秒　{actor.Id} 突击 {order.TargetSquadId}　·　"+note;
+                item.Message=$"第 {order.Tick} 秒　{FormationName(actor.Id)} 突击 {FormationName(order.TargetSquadId)}　·　"+note;
                 if(displayedReceipt==item)receipt.text=item.Message;
                 awaitingHit.RemoveAt(i);
             }
