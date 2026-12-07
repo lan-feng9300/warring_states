@@ -15,6 +15,7 @@ namespace Hexi
         FieldSquad cueActor, cueTarget;
         void ToggleOrders(){
             if(sim.Complete||replaying)return;
+            ClearSelection();
             cueActor=null;cueTarget=null;
             if(orderPanel==null){
                 var seen=VisibleEnemy();
@@ -22,7 +23,7 @@ namespace Hexi
                 var archer=seen.Where(s=>s.Unit==UnitType.Archer && s.Id!=input.Enemy.BatteryCrewId)
                     .OrderBy(s=>horse==null?0:Math.Abs(s.X-horse.X)+Math.Abs(s.Y-horse.Y)).FirstOrDefault();
                 enemyIndex=Math.Max(0,Array.IndexOf(seen,archer));
-                orderPanel=Panel("临阵调度",canvas,34,260,645,532,C("27332e"));var p=orderPanel;
+                orderPanel=Panel("临阵调度",canvas,34,260,645,532,C("27332e"));var p=orderPanel;p.GetComponent<Image>().raycastTarget=true;
                 Label(p,"军令台",20,13,240,52,31,C("f1dfb5"),true);
                 Button(p,"收起",528,16,96,42,ToggleOrders);
                 actorLabel=Button(p,"",20,74,290,47,()=>{cueActor=null;actorIndex++;RefreshOrders();});
@@ -145,10 +146,14 @@ namespace Hexi
             var actor=a.Length==0?null:a[actorIndex%a.Length];
             var target=e.Length==0?null:e[enemyIndex%e.Length];
             bool needsActor=type!=CommandType.SetStance&&type!=CommandType.Feint&&type!=CommandType.EndPursuit;
+            SubmitOrder(type,stance,needsActor?actor?.Id:null,
+                type==CommandType.Feint||type==CommandType.Charge?target?.Id:null);
+            CloseOrders();
+        }
+        void SubmitOrder(CommandType type,Stance? stance,string actor,string target){
             pending=new BattleCommand{Id="dispatch/"+(sim.Tick+1),Side=BattleSide.Player,Tick=sim.Tick+1,
-                Type=type,Stance=stance,SquadId=needsActor?actor?.Id:null,
-                TargetSquadId=type==CommandType.Feint||type==CommandType.Charge?target?.Id:null};
-            CloseOrders();if(paused)TogglePause();
+                Type=type,Stance=stance,SquadId=actor,TargetSquadId=target};
+            receipt.text=$"{actor??"全军"} 军令已排至第 {pending.Tick} 秒"+(paused?"　·　点继续执行":"");
         }
     }
 }

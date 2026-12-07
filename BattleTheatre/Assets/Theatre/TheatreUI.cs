@@ -15,6 +15,8 @@ namespace Hexi
         Text friendlyCue, hostileCue;
         TacticalOpportunity friendlyWindow, hostileWindow;
         int cueTick = -1;
+        bool showHighlights=true;
+        Text highlightSetting;
         readonly Text[] notices=new Text[8];Material spot;
         static Color C(string s)=>Cutout.Ink(s);
         RectTransform Place(string name,Transform parent,float x,float y,float w,float h){
@@ -41,6 +43,10 @@ namespace Hexi
             var top=Panel("战况",h,0,0,1440,78,ink);
             Panel("朱印",top,25,17,42,43,C("a44834"));Label(top,Friendly,25,14,42,46,28,paper,true,TextAnchor.MiddleCenter);
             Label(top,PlaceName,83,8,240,57,37,paper,true);Label(top,"野 战",255,26,95,31,17,gold);
+            highlightSetting=Button(top,"高光特写 · 开",360,15,143,46,()=>{
+                showHighlights=!showHighlights;
+                highlightSetting.text=showHighlights?"高光特写 · 开":"高光特写 · 关";
+            });
             clock=Label(top,"",568,13,304,49,25,paper,false,TextAnchor.MiddleCenter);
             Label(top,Hostile,1348,16,55,43,29,C("df8c68"),true,TextAnchor.MiddleCenter);
             Button(top,"敌军战况",939,14,165,50,ToggleIntel,true);
@@ -51,6 +57,8 @@ namespace Hexi
             bottom.anchorMin=bottom.anchorMax=new Vector2(0,0);bottom.anchoredPosition=new Vector2(0,82);
             void Across(RectTransform r){r.anchorMax=new Vector2(1,r.anchorMax.y);r.sizeDelta=new Vector2(0,r.sizeDelta.y);}
             Across(top);Across(bottom);
+            top.GetComponent<Image>().raycastTarget=bottom.GetComponent<Image>().raycastTarget=true;
+            BuildSelection(h);
             hanCount=Label(bottom,"",30,9,225,53,24,paper,true);lastEvent=Label(bottom,"盾列迎敌　·　弓手候令",257,11,456,50,20,gold);
             pauseText=Button(bottom,"暂停",754,19,103,44,TogglePause);speedText=Button(bottom,"1×",869,19,80,44,()=>speed=speed==1?2:speed==2?.5f:1);
             zoomText=Button(bottom,"近观",961,19,98,44,()=>closeView=!closeView);
@@ -93,12 +101,12 @@ namespace Hexi
             ambush.text=CampaignMatch.Current!=null?"敌将："+input.Enemy.CommanderId:AmbushKnown?"已识破伏兵：后阵尚有一千魏骑待命。":"斥候未探明魏军后阵。";
         }
         void UpdateHud(){
-            if(!started||finished!=null)return;RefreshOrders();RefreshTacticalCues();
+            if(!started||finished!=null)return;RefreshOrders();RefreshTacticalCues();RefreshSelection();
             clock.text=$"{sim.Tick/60:00} : {sim.Tick%60:00}    "+(sim.Complete?"终局":paused?"暂停":sim.InPursuit?"追捕":"交战");
             int Total(BattleSide side)=>sim.Squads.Where(s=>s.Side==side&&!s.Routed&&s.Flight==FlightFate.None).Sum(s=>s.Soldiers);
             hanCount.text=Friendly+"　"+Total(BattleSide.Player).ToString("N0");RefreshLiveIntel();
-            speedText.text=speed+"×";pauseText.text=paused?"继续":"暂停";zoomText.text=closeView?"全阵":"近观";
-            float rem=focusUntil-visualTime;focus.SetActive(rem>0 && visualTime-breakTime>1.15f);
+            speedText.text=CommandSpeed+"×";pauseText.text=paused?"继续":"暂停";zoomText.text=closeView?"全阵":"近观";
+            float rem=focusUntil-visualTime;focus.SetActive(showHighlights && selectedBand==null && rem>0 && visualTime-breakTime>1.15f);
             if(rem>0){var vp=eye.WorldToViewportPoint(focusPoint);spot.SetVector("_Center",new Vector4(vp.x,vp.y,0,0));spot.SetFloat("_Strength",.66f*Mathf.Clamp01(rem*4));
                 focusText.text=caption+"！";focusText.color=Color.Lerp(C("c96b4e"),C("ffdc80"),Mathf.Clamp01(rem*2));}
         }

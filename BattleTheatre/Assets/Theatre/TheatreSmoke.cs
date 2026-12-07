@@ -75,6 +75,7 @@ namespace Hexi
                 eye.targetTexture=target;
                 ui.renderMode=RenderMode.ScreenSpaceCamera;ui.worldCamera=eye;ui.planeDistance=1;ui.sortingOrder=short.MaxValue;
                 Canvas.ForceUpdateCanvases();
+                RefreshSelection();
                 eye.Render();
                 RenderTexture.active=target;
                 var frame=new Texture2D(target.width,target.height,TextureFormat.RGB24,false);
@@ -85,9 +86,63 @@ namespace Hexi
                 RenderTexture.active=active;eye.targetTexture=saved;
                 ui.planeDistance=plane;ui.worldCamera=uiCamera;ui.renderMode=mode;ui.sortingOrder=sort;
                 RenderTexture.ReleaseTemporary(target);
-                Canvas.ForceUpdateCanvases();
+                Canvas.ForceUpdateCanvases();RefreshSelection();
             }
         }
+        void TapBand(WarBand band){
+            var point=eye.WorldToScreenPoint(band.Position+Vector2.up*.5f);
+            var pointer=new PointerEventData(EventSystem.current){position=point};
+            var hits=new List<RaycastResult>();
+            EventSystem.current.RaycastAll(pointer,hits);
+            Check(hits.Count>0 && hits[0].gameObject==pickSurface.gameObject,
+                $"battlefield tap {band.Squad.Id} covered by {(hits.Count==0?"nothing":hits[0].gameObject.name)}");
+            var module=EventSystem.current.GetComponent<StandaloneInputModule>();
+            smokeMouse.Position=point;
+            smokeMouse.Down=true;module.Process();smokeMouse.Down=false;
+            smokeMouse.Up=true;module.Process();smokeMouse.Up=false;
+        }
+
+        IEnumerator TestFieldSelection(){
+            yield return new WaitForEndOfFrame();
+            TogglePause();
+            var archer=bands["H4"];var enemy=bands["W0"];
+            TapBand(archer);
+            Check(selectedBand==archer && CommandSpeed==.2f && paused,"select formation under pause");
+            yield return new WaitForEndOfFrame();
+            Click(selectionClock.GetComponentInParent<Button>());
+            Check(CommandSpeed==speed && paused,"selection speed switch overrides pause");
+            Click(selectionClock.GetComponentInParent<Button>());
+            Press(hud.transform,"高光特写 · 开");
+            Check(!showHighlights,"highlight setting ignored");
+            Press(hud.transform,"高光特写 · 关");
+            Press(selectionBar,"取消");
+            Check(selectedBand==null && pending==null && orders.Count==0 && CommandSpeed==speed,"cancel spent an order");
+            TapBand(archer);TapBand(enemy);
+            Check(selectedBand==archer && markedBand==enemy && attackButton.interactable,"select visible enemy");
+            yield return new WaitForEndOfFrame();
+            var dir=Environment.GetEnvironmentVariable("CAMPAIGN_SCREENSHOTS");
+            if(!string.IsNullOrEmpty(dir)){
+                System.IO.Directory.CreateDirectory(dir);
+                var frame=CaptureFieldFrame();
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir,"field-selection.png"),frame.EncodeToPNG());Destroy(frame);
+                yield return new WaitForEndOfFrame();
+            }
+            Press(selectionBar,"突击目标");
+            Check(paused && pending?.SquadId=="H4" && pending.TargetSquadId=="W0" && selectedBand==null,"wrong queued order");
+            var frozen=sim.Tick;
+            yield return new WaitForSecondsRealtime(.3f);
+            Check(sim.Tick==frozen && orders.Count==0,"queued order advanced the paused game");
+            TogglePause();
+            while(sim.Tick==frozen)yield return null;
+            Check(orders.Count==1 && receipt.text.Contains("已领命"),"missing dated acceptance");
+            TapBand(archer);TapBand(enemy);
+            Check(!attackButton.interactable && selectionDetail.text.Contains("冷却"),"local cooldown not previewed");
+            ClearSelection();
+            while(sim.Tick<frozen+8 && !receipt.text.Contains("实际命中"))yield return null;
+            Check(receipt.text.Contains("实际命中"),"ordinary attack missing from order receipt");
+            Debug.Log("GATE3_PICK cancel/pause/cooldown passed; "+receipt.text);
+        }
+
         IEnumerator CaptureCampaignMatch(){
             yield return new WaitForSecondsRealtime(.4f);
             var events=EventSystem.current;
@@ -95,6 +150,7 @@ namespace Hexi
             events.GetComponent<StandaloneInputModule>().inputOverride=smokeMouse;
             Press(briefPanel.transform,"点兵布阵   →");yield return null;
             Press(deploymentPanel,"鸣鼓开战");
+            if(Environment.GetCommandLineArgs().Contains("--gate3-smoke"))yield return TestFieldSelection();
             if(Environment.GetCommandLineArgs().Contains("--gate2-smoke")){
                 while(friendlyWindow==null && !sim.Complete && sim.Tick<40){Advance();UpdateHud();yield return null;}
                 Check(friendlyWindow!=null,"no player opportunity before contact");
@@ -159,6 +215,14 @@ namespace Hexi
                 System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir,"field-result.png"),shot.EncodeToPNG());Destroy(shot);
             }
             Debug.Log($"CAMPAIGN_FIELD id={input.BattleId} player={input.Player.CommanderId} enemy={input.Enemy.CommanderId} outcome={sim.Report().Outcome}");
+            if(Environment.GetCommandLineArgs().Contains("--gate3-smoke")){
+                var history=resultSheet.GetComponentsInChildren<Button>().Single(b=>b.GetComponentInChildren<Text>().text.StartsWith("军令回看"));
+                var label=history.GetComponentInChildren<Text>();
+                Check(label.text.Contains("实际命中 W0"),"result lost directed attack");
+                Click(history);
+                Check(label.text.Contains("强攻") && label.text.Contains("已领命"),"result lost stance order");
+                Debug.Log("GATE3_HISTORY "+label.text);
+            }
             Press(resultSheet,"结算并返回地图");
         }
         IEnumerator CaptureRun(){

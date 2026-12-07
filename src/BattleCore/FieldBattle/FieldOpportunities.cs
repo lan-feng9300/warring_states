@@ -71,6 +71,36 @@ namespace WarringStates.BattleCore.FieldBattle
             return best;
         }
 
+        public bool IsExecuting(FieldSquad actor, string commandId) =>
+            actor.LocalCommandId == commandId && actor.Local.HasValue && Tick >= actor.LocalFrom && Tick < actor.LocalUntil;
+
+        public string DescribeAction(FieldSquad actor)
+        {
+            if (actor.PursuitTarget != null && InPursuit) return "追赶帅旗";
+            if (actor.Local.HasValue && Tick < actor.LocalUntil)
+            {
+                string order = actor.Local == CommandType.Charge ? "突击 " + actor.OrderedTarget :
+                    actor.Local == CommandType.Hold ? "就地坚守" : "回撤";
+                return Tick < actor.LocalFrom ? "准备" + order : order;
+            }
+            if (actor.CoverObjective != null) return "向林地机动";
+            if (actor.AwaitingArrival) return "增援途中";
+            if (actor.Bracing) return "架枪迎敌";
+            if (actor.Moving) return "机动中";
+            return actor.Target != null && !actor.Target.Concealed ? "对敌 " + actor.Target.Id : "待敌";
+        }
+
+        public string DescribeContact(FieldSquad actor, FieldSquad target)
+        {
+            if (!target.Active || target.Concealed || actor.Side == target.Side) return "目标不可见";
+            decimal distance = Reach(actor, target);
+            decimal range = rules.Units[(int)actor.Unit].Range;
+            string status = distance > range ? "尚需接近" : "已在攻击范围";
+            if (actor.Unit == UnitType.Archer && !Melee(actor, target) && Covered(actor, target)) status = "目标受盾掩护";
+            if (actor.Unit == UnitType.Cavalry && Braced(target, actor)) status = "正面枪阵可拦截";
+            return FormattableString.Invariant($"边缘距离 {distance:0.#} / 攻击范围 {range:0.#}　{status}");
+        }
+
         private decimal ApproachReach(FieldSquad s, int ticks) => ticks * rules.Units[(int)s.Unit].Speed *
             (s.DirectedCharge ? rules.Tactics.CavalrySprint : 1) * (TerrainAt(s)?.SpeedFactor ?? 1);
 

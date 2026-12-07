@@ -114,7 +114,7 @@ namespace Hexi
             pending=new BattleCommand{Id="player/"+(sim.Tick+1),Tick=sim.Tick+1,Side=BattleSide.Player,SquadId=rider.Id,
                 Type=sentToWood?CommandType.Charge:CommandType.EnterWoodland,TargetSquadId=sentToWood?target.Id:null};
             lastEvent.text=sentToWood?"已传令：伏骑出击":"已传令：骑兵入林";
-            if(paused)TogglePause();
+            receipt.text=lastEvent.text+(paused?"　·　点继续执行":"");
         }
         void Advance(){
             if(sim.Complete)return;
@@ -137,6 +137,7 @@ namespace Hexi
                     sim.Trace=null;diagnostic.Dispose();diagnostic=null;
                 }
             }
+            if(!replaying)FollowOrder(result);
             if(pending!=null){
                 var feedback=result.Events.FirstOrDefault(e=>e.ContributingCommandIds.Contains(pending.Id));
                 if(feedback?.Type=="Accepted"){
@@ -235,7 +236,7 @@ namespace Hexi
             if(!replaying && Input.GetKeyDown(KeyCode.Space)){if(!started)Begin();else TogglePause();}
             if(Input.GetKeyDown(KeyCode.Z))closeView=!closeView;
             if(replaying){reelTime+=FrameSeconds;if(reelTime>=ClipSeconds){EndClip();FrameCamera(0);return;}}
-            float dt=replaying?.5f*FrameSeconds:paused?0:Mathf.Min(Time.unscaledDeltaTime,.1f)*speed;
+            float dt=replaying?.5f*FrameSeconds:paused?0:Mathf.Min(Time.unscaledDeltaTime,.1f)*CommandSpeed;
             if(started){
                 float remaining=dt;
                 while(remaining>0 && !sim.Complete){
@@ -262,11 +263,11 @@ namespace Hexi
             }
             float age=visualTime-breakTime;
             float punch=Mathf.SmoothStep(0,1,Mathf.Clamp01(age/.20f))*(1-Mathf.SmoothStep(0,1,Mathf.Clamp01((age-.86f)/.64f)));
-            if(started && (finished==null || replaying) && punch>0){
+            if(showHighlights && selectedBand==null && started && (finished==null || replaying) && punch>0){
                 pos=Vector3.Lerp(pos,new Vector3(breakPoint.x,breakPoint.y+.75f,-30),punch);
                 eye.orthographicSize=Mathf.Lerp(eye.orthographicSize,size*.41f,punch);
             }
-            bool banner=started && (finished==null || replaying) && age>=.02f && age<1.12f;
+            bool banner=showHighlights && selectedBand==null && started && (finished==null || replaying) && age>=.02f && age<1.12f;
             breakBanner.gameObject.SetActive(banner);
             if(banner){
                 float opacity=Mathf.Clamp01(age*12)*Mathf.Clamp01((1.12f-age)*5);
@@ -274,7 +275,7 @@ namespace Hexi
                 breakBanner.transform.localScale=Vector3.one*(1+.15f*Mathf.Exp(-age*9));
             }
             if(shake>0 && (!paused || replaying)){
-                pos+=new Vector3(Mathf.Sin(visualTime*79),Mathf.Sin(visualTime*113),0)*shake;
+                if(showHighlights && selectedBand==null)pos+=new Vector3(Mathf.Sin(visualTime*79),Mathf.Sin(visualTime*113),0)*shake;
                 shake=Mathf.Max(0,shake-dt*1.65f);
             }
             eye.transform.position=pos;

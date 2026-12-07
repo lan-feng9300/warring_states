@@ -28,6 +28,7 @@ namespace Hexi
 
         void BuildIntelPanel(RectTransform parent,bool live){
             var p=intelPanel=Panel("敌军兵势",parent,1004,live?90:394,404,live?375:349,C("28332e"));
+            p.GetComponent<Image>().raycastTarget=true;
             var paper=C("f5e4c2");var gold=C("e3bd7d");var muted=C("c7c9b6");
             Panel("卷边",p,0,0,404,3,C("b09060"));
             intelTitle=Label(p,"",16,8,372,40,25,paper,true);

@@ -65,6 +65,11 @@ namespace Hexi
             var play=Button(p,"查看集锦",326,477,225,47,PlayClip,true);
             play.transform.parent.GetComponent<Button>().interactable=film.Count>0;
             switchList=Button(p,"全部纪事",565,477,217,47,()=>{showAll=!showAll;var list=ClipSet();if(list.Length>0)clip=list[0];SelectClip(0);});
+            if(commandHistory.Count>0){
+                Text history=null;
+                history=Button(p,"军令回看",35,545,487,80,()=>ShowOrderHistory(history,1));
+                ShowOrderHistory(history,0);
+            }
             if(CampaignMatch.Current==null)Button(p,"返回军议",585,563,200,47,Restart);
             else Button(p,"结算并返回地图",550,563,235,47,()=>CampaignMatch.Current.Result=r);
             SelectClip(0);
