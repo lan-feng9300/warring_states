@@ -47,7 +47,8 @@ public sealed partial class CampaignBoard
                 var ours=attacking?contact.Attacker:contact.Defender;
                 var theirs=attacking?contact.Defender:contact.Attacker;
                 var match=new CampaignMatch{Id=contact.Key,Site=contact.Site,Seed=(uint)(1011+scratch.Turn),
-                    Player=ToField(ours),Enemy=ToField(theirs)};
+                    Player=ToField(scratch,ours),Enemy=ToField(scratch,theirs)};
+                match.Rewards=r=>RewardPreview(scratch,ours,theirs,r);
                 yield return EnterField(match);
                 var report=match.Result;
                 FieldLosses Losses(BattleSide side){
@@ -58,7 +59,9 @@ public sealed partial class CampaignBoard
                 }
                 var friendly=Losses(BattleSide.Player);var hostile=Losses(BattleSide.Enemy);
                 string winner=report.Outcome==BattleOutcome.Draw?"":report.Outcome==BattleOutcome.PlayerVictory?ours.Id:theirs.Id;
-                reports.Add(contact.Key,new CampaignFieldResult{WinnerId=winner,Attacker=attacking?friendly:hostile,Defender=attacking?hostile:friendly});
+                reports.Add(contact.Key,new CampaignFieldResult{WinnerId=winner,Attacker=attacking?friendly:hostile,Defender=attacking?hostile:friendly,
+                    AttackerDeeds=Deeds(scratch,contact.Attacker,report,attacking?BattleSide.Player:BattleSide.Enemy),
+                    DefenderDeeds=Deeds(scratch,contact.Defender,report,attacking?BattleSide.Enemy:BattleSide.Player)});
                 lastResult=$"{contact.Site}之战 · "+(winner==""?"战平":winner==ours.Id?"我军得胜":"我军失利")+
                     $"　阵亡 {friendly.Dead}，负伤 {friendly.Light+friendly.Heavy}";
                 lastFieldWinner=winner;completedFields++;
@@ -72,8 +75,29 @@ public sealed partial class CampaignBoard
             }
         }finally{resolvingField=false;}
     }
-    CampaignForce ToField(Army a)=>new CampaignForce{Nation=names[a.Nation],Commander=a.Commander==""?names[a.Nation]+"军主将":a.Commander,
-        Soldiers=a.Soldiers,Training=a.Training,Energy=a.Energy};
+    static CommanderDeeds Deeds(Campaign state,Army a,BattleResultReport report,BattleSide side){
+        var row=report.Armies.Single(r=>r.Side==side);
+        var general=state.GeneralFor(a);
+        return new CommanderDeeds{Rating=row.CommanderRating,Impact=row.HighlightImpact,
+            Captured=row.CommanderFlight==FlightFate.Captured,
+            SpecialtyHighlights=general==null?0:row.HighlightCounts[general.Specialty]};
+    }
+    static string RewardPreview(Campaign state,Army ours,Army enemy,BattleResultReport report){
+        var g=state.GeneralFor(ours);
+        var theirs=state.GeneralFor(enemy);
+        var deeds=Deeds(state,ours,report,BattleSide.Player);
+        string growth=g==null?"本军由代理主将领兵":$"{g.Name}　{Campaign.Doctrine(g.Specialty)} {deeds.SpecialtyHighlights} 次　统军 {g.Skill:0.##} → {g.Skill+state.FieldGrowth(g,deeds):0.##} / {g.Potential:0}";
+        var flight=report.Armies.Single(r=>r.Side==BattleSide.Enemy).CommanderFlight;
+        string fate=theirs==null?"敌军由代理主将领兵":flight==FlightFate.Captured?
+            $"俘获{theirs.Name}　回人才册可招降":flight==FlightFate.Escaped?$"{theirs.Name}的护卫已撤离，敌将脱身":$"{theirs.Name}未被俘获";
+        return growth+"\n"+(deeds.Captured && g!=null?g.Name+"被俘，可在人才册赎回　":"")+fate;
+    }
+    CampaignForce ToField(Campaign state,Army a){
+        var g=state.GeneralFor(a);
+        return new CampaignForce{Nation=names[a.Nation],Commander=a.Commander==""?names[a.Nation]+"军主将":a.Commander,
+        Soldiers=a.Soldiers,Training=a.Training,Energy=a.Energy,Specialty=g?.Specialty??-1,
+        Doctrine=g==null?"":Campaign.Doctrine(g.Specialty),FormationBonus=g==null?0:state.FormationBonus(g)};
+    }
 
     IEnumerator EnterField(CampaignMatch match){
         var home=gameObject.scene;

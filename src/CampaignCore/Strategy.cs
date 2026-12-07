@@ -160,7 +160,11 @@ namespace WarringStates.CampaignCore
                 result.Attacker.Validate(a.Soldiers);
                 result.Defender.Validate(b.Soldiers);
                 if(result.WinnerId!="" && result.WinnerId!=a.Id && result.WinnerId!=b.Id)throw new ArgumentException("Unknown winning army");
+                result.AttackerDeeds?.Validate(result.WinnerId==b.Id,result.Attacker.Captured);
+                result.DefenderDeeds?.Validate(result.WinnerId==a.Id,result.Defender.Captured);
                 if(!battles.Add(id))throw new InvalidOperationException("Duplicate field engagement: "+id);
+                PostDeeds(a,b,result.AttackerDeeds,a.To==""?a.At:a.To);
+                PostDeeds(b,a,result.DefenderDeeds,a.To==""?a.At:a.To);
                 PostFieldLosses(a,result.Attacker);
                 PostFieldLosses(b,result.Defender);
                 if(result.WinnerId==""){

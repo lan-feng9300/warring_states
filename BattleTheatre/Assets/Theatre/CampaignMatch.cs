@@ -12,7 +12,9 @@ namespace Hexi
     {
         public string Nation, Commander;
         public int Soldiers, Energy;
-        public decimal Training;
+        public decimal Training, FormationBonus;
+        public int Specialty=-1;
+        public string Doctrine="";
 
         public void Muster(ArmyInput army){
             army.CommanderId=Commander;
@@ -22,6 +24,8 @@ namespace Hexi
             for(int i=0;i<squads.Length;i++){
                 squads[i].Soldiers=(int)(products[i]/weights);
                 squads[i].Energy=Energy;squads[i].Training=Training;
+                if((int)squads[i].Unit==Specialty && squads[i].Id!=army.BatteryCrewId)
+                    squads[i].Formation=Math.Min(100,squads[i].Formation+FormationBonus);
             }
             int left=Soldiers-squads.Sum(s=>s.Soldiers);
             foreach(int i in Enumerable.Range(0,squads.Length).OrderByDescending(i=>products[i]%weights).Take(left))squads[i].Soldiers++;
@@ -51,6 +55,7 @@ namespace Hexi
         public string Id, Site;
         public uint Seed;
         public CampaignForce Player, Enemy;
+        public Func<BattleResultReport,string> Rewards;
         public BattleResultReport Result;
     }
 }

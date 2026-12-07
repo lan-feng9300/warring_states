@@ -13,6 +13,90 @@ public class FractureScenarioTests
     }
 
     [Test]
+    public void CommandAssignmentReleasesOfficeAndLocksOfficersInTransit(){
+        var w=new Campaign(Config(),1013);
+        var g=w.FindGeneral("Han/Military")!;
+        Assert.That(w.AppointGeneral("Han1",g.Key),Is.True);
+        Assert.That(w.OfficeHolder("Han","Military"),Is.Empty);
+        Assert.That(w.Appoint("Han","Military","Military"),Is.False);
+        Assert.That(w.AppointGeneral("Han2","Han/Commander"),Is.True);
+        Assert.That(w.AppointGeneral("Han1","Han/Commander"),Is.True);
+        Assert.That(w.GeneralFor(w.Armies["Han2"]),Is.SameAs(g));
+        Assert.That(w.Dispatch("Han1","新郑"),Is.True);
+        Assert.That(w.AppointGeneral("Han1",g.Key),Is.False);
+        Assert.That(w.AppointGeneral("Han2","Han/Commander"),Is.False);
+    }
+
+    [TestCase(true,true,false)]
+    [TestCase(true,false,false)]
+    [TestCase(false,true,false)]
+    [TestCase(true,true,true)]
+    public void CaptivityUsesGuardOutcomeAndPaidSettlementOnlyOnce(bool win,bool captured,bool commission){
+        var cfg=Config();
+        if(commission)cfg.FieldCourt.FallenNationBonus=0;
+        var w=new Campaign(cfg,1011);
+        var our=w.GeneralFor(w.Armies["Han1"])!;
+        var enemy=w.GeneralFor(w.Armies["Zheng1"])!;
+        var loser=win?enemy:our;
+        Assert.That(w.Dispatch("Han1","新郑"),Is.True);
+        int encounters=0;
+        for(int i=0;i<3 && encounters==0;i++)w.AdvanceTurn((a,b,kind)=>{
+            encounters++;
+            FieldLosses Loss(Army army){
+                bool lost=army.Nation==(win?"Zheng":"Han");
+                return new FieldLosses{Initial=army.Soldiers,Returned=army.Soldiers-(lost?1:0),Captured=lost?1:0};
+            }
+            CommanderDeeds Deeds(Army army)=>new CommanderDeeds{Rating=8,Impact=15,SpecialtyHighlights=1,
+                Captured=captured && army.Nation==(win?"Zheng":"Han")};
+            return new CampaignFieldResult{WinnerId=win?"Han1":"Zheng1",Attacker=Loss(a),Defender=Loss(b),
+                AttackerDeeds=Deeds(a),DefenderDeeds=Deeds(b)};
+        });
+        Assert.That(encounters,Is.EqualTo(1));
+        Assert.That(our.Battles,Is.EqualTo(1));
+        Assert.That(enemy.Battles,Is.EqualTo(1));
+        Assert.That(w.FieldGrowth(our,new CommanderDeeds{Rating=9}),Is.Zero);
+        Assert.That(w.FieldGrowth(our,new CommanderDeeds{Rating=8,Impact=1,SpecialtyHighlights=1}),
+            Is.GreaterThan(w.FieldGrowth(our,new CommanderDeeds{Rating=8,Impact=1})));
+        var silver=w.Nations["Han"].Silver;
+        var price=w.OfferPrice(loser,win);
+        if(win && captured){
+            Assert.That(w.Willingness(loser,false,false),Is.LessThan(w.RequiredWillingness));
+            Assert.That(w.NegotiateGeneral(loser.Key),Is.False);
+            Assert.That(w.Nations["Han"].Silver,Is.EqualTo(silver));
+        }
+        Assert.That(w.NegotiateGeneral(loser.Key,win,commission),Is.EqualTo(captured));
+        Assert.That(w.Nations["Han"].Silver,Is.EqualTo(silver-(captured?price:0)));
+        Assert.That(w.NegotiateGeneral(loser.Key),Is.False);
+        if(captured){
+            Assert.That(loser.Nation,Is.EqualTo("Han"));
+            Assert.That(w.Armies.Values.Count(a=>a.CommanderKey==loser.Key),Is.EqualTo(commission?1:0));
+            if(!commission)Assert.That(w.AppointGeneral("Han1",loser.Key),Is.True);
+            Assert.That(w.GeneralFor(w.Armies["Han1"]),Is.SameAs(loser));
+        }
+        w.Audit();
+    }
+
+    [Test]
+    public void CommanderGrowthStopsAtPotentialAndUnaffordableOfferHasNoSideEffects(){
+        var cfg=Config();cfg.FieldCourt.SigningBase=100000;cfg.FieldCourt.VeteranHeadroom=1;
+        var w=new Campaign(cfg,1011);var g=w.FindGeneral("Zheng/Commander")!;
+        w.Dispatch("Han1","新郑");
+        for(int i=0;i<3 && g.Battles==0;i++)w.AdvanceTurn((a,b,kind)=>new CampaignFieldResult{
+            WinnerId=a.Id,Attacker=new FieldLosses{Initial=a.Soldiers,Returned=a.Soldiers},
+            Defender=new FieldLosses{Initial=b.Soldiers,Captured=b.Soldiers},
+            DefenderDeeds=new CommanderDeeds{Impact=50,Rating=10,SpecialtyHighlights=10,Captured=true}});
+        Assert.That(g.Skill,Is.EqualTo(g.Potential));
+        Assert.That(w.FieldGrowth(g,new CommanderDeeds{Rating=10,Impact=90}),Is.Zero);
+        var silver=w.Nations["Han"].Silver;
+        Assert.That(w.NegotiateGeneral(g.Key,true),Is.False);
+        Assert.That(g.HeldBy,Is.EqualTo("Han"));
+        Assert.That(w.Nations["Han"].Silver,Is.EqualTo(silver));
+        Assert.That(w.ReleaseGeneral(g.Key),Is.True);
+        Assert.That(w.ReleaseGeneral(g.Key),Is.False);
+        Assert.That(g.Nation,Is.EqualTo("Zheng"));
+    }
+
+    [Test]
     public void EveryPlayableCountryStartsWithNamedStaffAlreadyAtWork(){
         var cfg=Config();
         foreach(var start in cfg.Nations){

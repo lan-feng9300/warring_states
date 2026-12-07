@@ -110,8 +110,12 @@ namespace Hexi
             composition.text=Row(3)+"　"+Row(2)+"\n"+Row(1)+"　"+Row(0)+"\n"+Row(4);
             if(CampaignMatch.Current!=null){
                 briefDetail.text=Hostile+"军主将　"+input.Enemy.CommanderId;
+                var general=CampaignMatch.Current.Player;
                 scout.text=Friendly+"军主将　"+input.Player.CommanderId;
-                ambush.text="已探明首发编队　"+ShapeNames[(int)input.Enemy.Shape];
+                if(general.Specialty>=0)scout.text+=$" · {general.Doctrine}";
+                if(CampaignMatch.Current.Enemy.Specialty>=0)briefDetail.text+=" · "+CampaignMatch.Current.Enemy.Doctrine;
+                ambush.text="已探明敌阵　"+ShapeNames[(int)input.Enemy.Shape];
+                if(general.Specialty>=0)ambush.text+=$"\n我方{TroopNames[general.Specialty]}队开战阵型 +{general.FormationBonus:0.##}";
                 return;
             }
             briefDetail.text="阵法   "+data["Formation"]+"       主将   "+data["Personality"];

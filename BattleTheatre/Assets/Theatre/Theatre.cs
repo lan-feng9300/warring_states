@@ -85,7 +85,7 @@ namespace Hexi
                 if(s.Id==input.Player.BatteryCrewId||s.Id==input.Enemy.BatteryCrewId)bands[s.Id].EquipBattery(engine);
             }
             CreateUI();Brief();FrameCamera(0);
-            if(CampaignMatch.Current!=null && args.Any(arg=>arg=="--gate1-smoke" || arg=="--capture-campaign" || arg=="--capture-construction" || arg=="--capture-minor" || arg=="--capture-realms"))StartCoroutine(CaptureCampaignMatch());
+            if(CampaignMatch.Current!=null && args.Any(arg=>arg=="--gate4-smoke" || arg=="--gate1-smoke" || arg=="--capture-campaign" || arg=="--capture-construction" || arg=="--capture-minor" || arg=="--capture-realms"))StartCoroutine(CaptureCampaignMatch());
             if(captureDir!=null)StartCoroutine(ambushTrial?CaptureAmbushFilm():CaptureRun());
         }
         StreamWriter diagnostic;
@@ -117,6 +117,7 @@ namespace Hexi
             lastEvent.text=sentToWood?"已传令：伏骑出击":"已传令：骑兵入林";
             receipt.text=lastEvent.text+(paused?"　·　点继续执行":"");
         }
+        string firstSpecialtyMoment;
         void Advance(){
             if(sim.Complete)return;
             if(!replaying && pending!=null){
@@ -221,6 +222,9 @@ namespace Hexi
                     action=redirected?"按改令目标齐射":targetOrder!=null && targetOrder.TargetSquadId==e.TargetSquadId?
                         "沿原目标自行齐射":"编队自行齐射";
                 }
+                if(!replaying && b.Squad.Side==BattleSide.Player && firstSpecialtyMoment==null &&
+                    CampaignMatch.Current?.Player.Specialty==(int)b.Squad.Unit)
+                    firstSpecialtyMoment=$"第 {sim.Tick} 秒　{FormationName(b.Squad.Id)}对{foe}发动{title}";
                 Record(title,$"{action} · {command}所部{FormationName(b.Squad.Id)}{(e.Reason=="林地伏骑侧后突袭"?"冲出林地，":"，")}{title}，直取{foe}，士气 {e.MoraleDelta:0.#}、阵型 {e.FormationDelta:0.#}。",b.Destination,focusPoint,
                     -e.MoraleDelta-e.FormationDelta,directed);
                 focusUntil=visualTime+1.15f;shake=Mathf.Max(shake,.11f);lastEvent.text=$"第 {sim.Tick} 秒   {(SideName(b.Squad.Side)+"军")} · {title}";

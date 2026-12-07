@@ -139,6 +139,7 @@ namespace WarringStates.CampaignCore
     }
     public sealed class CampaignConfig
     {
+        public FieldCourtRules FieldCourt { get; set; } = new FieldCourtRules();
         public MinorDoctrine MinorDoctrine { get; set; }=new MinorDoctrine();
         public string[][] Alliances {get;set;}=System.Array.Empty<string[]>();
         public string Version { get; set; } = "";

@@ -190,7 +190,10 @@ public sealed partial class CampaignBoard
             int people=holdings.Sum(h=>h.People)+forces.Sum(a=>a.Soldiers)+n.Prisoners+n.Dispersed+world.Injuries.Where(i=>world.Armies[i.Army].Nation==owner).Sum(i=>i.Count);
             Label($"{StateName(owner)} · {(n.Tier==NationTier.Major?"大国":"小国")} · {status} /   {holdings.Length} 城\n本城守军 {stationed:N0} · 人口 {people:N0}\n估计兵力 {forces.Sum(a=>a.Soldiers):N0} · {forces.Length} 军",1023,284,355,99,21,Ink,true);
             Label((n.Grain>=cfg.Rules.GrainReserve?"粮储充盈":"粮草紧张")+"   ·   "+(n.Silver>=cfg.Rules.SilverReserve?"库银充足":"军费吃紧"),1023,386,355,41,20,Teal,true);
-            Label(string.Join("\n",start.Roster.Take(2).Select(p=>p.Name+" · "+p.Stars+"星 · "+(p.Id=="Commander"?"统军":"治政"))),1023,432,355,90,19,Ink);
+            var lead=world.GeneralFor(world.Armies[owner+"1"]);
+            var premier=start.Roster.FirstOrDefault(p=>p.Id=="Premier");
+            string staffNote=premier==null?"":premier.Name+" · 治政\n";
+            Label(staffNote+(lead==null?"代理主将":lead.Name+" · "+Campaign.Doctrine(lead.Specialty)),1023,432,355,90,19,Ink);
         }
         bool marching=force.To!="";
         string unitName=aId==player+"1"?"一军":"二军";
@@ -199,7 +202,8 @@ public sealed partial class CampaignBoard
             world.Nations[player].Grain<force.Soldiers*cfg.Rules.MarchGrain?"粮草不足":"";
         string move=marching?(force.Remaining>0?$"{unitName}正前往{force.To}，本段余 {force.Remaining} 旬":$"{unitName}正在{force.To}城下"):
             blocked!=""?unitName+" · "+blocked:$"{turns} 旬  ·  {force.At} → "+string.Join(" → ",route);
-        Label(move,1023,528,358,43,19,Ink,true);
+        var leader=world.GeneralFor(force);
+        Label((leader==null?"代理主将":leader.Name+" · "+Campaign.Doctrine(leader.Specialty))+"\n"+move,1023,522,358,51,18,Ink,true);
         Btn("switchArmy",unitName+" ⇄",1023,575,103,44,()=>{army=aId==player+"1"?player+"2":player+"1";Draw();},false,world.Armies.ContainsKey(player+"2"));
         if(marching){
             string next=force.To;

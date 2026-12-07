@@ -151,6 +151,15 @@ namespace Hexi
             Debug.Log("GATE3_PICK cancel/pause/cooldown passed; "+receipt.text);
         }
 
+        IEnumerator TrialTargetOrder(string actor,string target){
+            Press(hud.transform,"打开军令");yield return new WaitForEndOfFrame();
+            var ours=Own();var foes=OrderTargets();
+            for(int i=0;i<ours.Length && ours[actorIndex%ours.Length].Id!=actor;i++)Click(actorLabel.GetComponentInParent<Button>());
+            for(int i=0;i<foes.Length && foes[enemyIndex%foes.Length].Id!=target;i++)Click(enemyLabel.GetComponentInParent<Button>());
+            Press(orderPanel,"突击目标");
+            Check(pending?.SquadId==actor && pending.TargetSquadId==target,"capture trial lost target");
+        }
+
         IEnumerator CaptureCampaignMatch(){
             yield return new WaitForSecondsRealtime(.4f);
             var events=EventSystem.current;
@@ -168,8 +177,54 @@ namespace Hexi
                 yield return new WaitForEndOfFrame();
             }
             Press(briefPanel.transform,"点兵布阵   →");yield return new WaitForEndOfFrame();
+            bool captureTrial=Environment.GetCommandLineArgs().Contains("--gate4-capture") && input.Seed==1013;
+            if(captureTrial){
+                Press(deploymentPanel,"锋矢阵");
+                var layout=new[]{(5,1),(2,2),(0,3),(0,2),(1,3),(4,3),(3,1),(0,0)};
+                foreach(int i in new[]{7,0,1,2,3,4,5,6}){
+                    var (col,row)=layout[i];
+                    Drag(cards[i].transform.parent.gameObject,RectTransformUtility.WorldToScreenPoint(null,
+                        cells[col,row].TransformPoint(cells[col,row].rect.center)));
+                }
+                Check(draft.Select((sq,i)=>(sq.Column,sq.Row)==layout[i]).All(matches=>matches),"capture deployment");
+            }
             Press(deploymentPanel,"鸣鼓开战");
             Check(!intelPanel.gameObject.activeSelf && weiCount.text.Contains("可见"),"opening intelligence blocks battlefield");
+            if(Environment.GetCommandLineArgs().Contains("--gate4-smoke")){
+                yield return new WaitForEndOfFrame();
+                TogglePause();Press(hud.transform,"强攻");
+                string key=CampaignMatch.Current.Id.Replace('/','-');
+                bool pursued=false;int pursuitStart=-1;
+                while(!sim.Complete){
+                    var guard=sim.ExposedCommander(WarringStates.BattleCore.BattleSide.Player);
+                    if(sim.InPursuit && pursuitStart<0)pursuitStart=sim.Tick;
+                    if(captureTrial && sim.Tick==12)yield return TrialTargetOrder("H6","W2");
+                    else if(captureTrial && sim.InPursuit && sim.Tick==pursuitStart+3){
+                        Press(hud.transform,"打开军令");yield return new WaitForEndOfFrame();
+                        Press(orderPanel,"结束追捕");
+                    }else if(captureTrial && guard!=null && !pursued && pending==null){
+                        yield return TrialTargetOrder("H6",guard.Id);pursued=true;
+                    }else if(!captureTrial && !pursued && guard!=null && pending==null){
+                        OpenTacticalCue(false);
+                        if(orderPanel!=null && orderPanel.gameObject.activeSelf){
+                            yield return new WaitForEndOfFrame();
+                            Press(orderPanel,"突击目标");pursued=pending!=null;
+                        }
+                    }
+                    Advance();StepVisuals(1,1);UpdateHud();
+                    yield return null;
+                }
+                yield return new WaitForEndOfFrame();
+                string reward=CampaignMatch.Current.Rewards(sim.Report());
+                Check(resultSheet.GetComponentsInChildren<Text>().Any(t=>t.text.StartsWith(reward,StringComparison.Ordinal)),"career reward absent from report");
+                Debug.Log("GATE4_REPORT "+key+" "+reward);
+                if(!string.IsNullOrEmpty(briefDir)){
+                    var shot=CaptureFieldFrame();
+                    System.IO.File.WriteAllBytes(System.IO.Path.Combine(briefDir,key+"-战后.png"),shot.EncodeToPNG());Destroy(shot);
+                    yield return new WaitForEndOfFrame();
+                }
+                Press(resultSheet,"结算并返回地图");yield break;
+            }
             if(Environment.GetCommandLineArgs().Contains("--gate3-smoke"))yield return TestFieldSelection();
             if(Environment.GetCommandLineArgs().Contains("--gate2-smoke")){
                 while(friendlyWindow==null && !sim.Complete && sim.Tick<40){Advance();UpdateHud();yield return null;}

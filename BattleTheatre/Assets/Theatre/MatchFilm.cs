@@ -56,7 +56,7 @@ namespace Hexi
             foreach(var b in bands.Values)b.PauseDust(true);
             hud.SetActive(false);if(orderPanel!=null)orderPanel.gameObject.SetActive(false);
             var r=sim.Report();var ink=C("26312b");var gold=C("e0b677");var paper=C("f7e6bf");
-            resultSheet=Panel("战后军报",canvas,310,115,820,650,ink);var p=resultSheet;
+            resultSheet=Panel("战后军报",canvas,310,85,820,CampaignMatch.Current?.Rewards==null?650:737,ink);var p=resultSheet;
             Panel("卷边",p,0,0,820,5,gold);Label(p,PlaceName+"战报",35,25,360,36,20,gold);
             string outcome=r.Outcome==BattleOutcome.Draw?"两军战平":r.Outcome==BattleOutcome.PlayerVictory?Friendly+"军得胜":Hostile+"军得胜";
             Label(p,outcome,32,66,650,76,49,paper,true);Label(p,$"第 {r.DecisionTick} 秒判定　·　追捕 {r.ElapsedTicks-r.DecisionTick} 秒　·　{r.Reason}",35,147,755,42,21,paper);
@@ -84,6 +84,8 @@ namespace Hexi
             }
             if(CampaignMatch.Current==null)Button(p,"返回军议",585,563,200,47,Restart);
             else Button(p,"结算并返回地图",550,563,235,47,()=>CampaignMatch.Current.Result=r);
+            if(CampaignMatch.Current?.Rewards!=null)
+                Label(p,CampaignMatch.Current.Rewards(r)+(firstSpecialtyMoment==null?"":"\n"+firstSpecialtyMoment),35,628,754,103,21,gold);
             SelectClip(0);
         }
         void Restart()=>UnityEngine.SceneManagement.SceneManager.LoadScene(0);

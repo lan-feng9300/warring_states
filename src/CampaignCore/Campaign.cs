@@ -35,6 +35,7 @@ namespace WarringStates.CampaignCore
             if(!config.Nations.Any(n=>n.Id==playerNation))throw new ArgumentException("Unknown player nation");
             PlayerNation=playerNation;
             config.Construction.Validate();
+            config.FieldCourt.Validate();
             var youth=config.Nations.First(n=>n.Id==playerNation).Roster.FirstOrDefault(p=>p.Id=="Premier");
             Academy=youth==null?config.Academy:config.Academy.For(youth);
             YouthHired=Academy.StartsAtCourt;
@@ -50,6 +51,7 @@ namespace WarringStates.CampaignCore
                 if(n.Second>0) AddArmy(n.Id, "2", n.Base, n.Second);
                 foreach(var person in n.Roster){
                     staff.Add((n.Id,person.Id),person);
+                    RegisterGeneral(n.Id,person);
                     if(person.StartingPost!="")Nations[n.Id].Posts.Add(person.StartingPost,person.Id);
                     if(person.Id=="Commander")Armies[n.Id+"1"].Commander=person.Name;
                 }
@@ -84,6 +86,7 @@ namespace WarringStates.CampaignCore
         public bool Appoint(string nation, string post, string person)
         {
             var n = Nations[nation];
+            if (generals.TryGetValue(nation+"/"+person,out var general) && (general.Nation!=nation || general.HeldBy!="" || Armies.Values.Any(a=>a.CommanderKey==general.Key)))return false;
             if (person=="Premier" && (!YouthHired || post!="Premier")) return false;
             if (nation != PlayerNation || !config.Officers.ContainsKey(post) || !config.Officers.ContainsKey(person) ||
                 n.Posts.Any(x => x.Key != post && x.Value == person)) return false;

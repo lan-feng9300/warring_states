@@ -36,6 +36,9 @@ public static class SliceBuild
     public static void Build(){
         BuildTo("../artifacts/player/战国-强国之路-行军令-0.11.3.app");
     }
+    public static void BuildGateFour(){
+        BuildTo("../artifacts/player/战国-强国之路-Gate4.app");
+    }
     public static void BuildGateThree(){
         BuildTo("../artifacts/player/战国-强国之路-Gate3.app");
     }

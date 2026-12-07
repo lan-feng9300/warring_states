@@ -1,9 +1,8 @@
 # 战国 · 群雄裂变舆图
 
-当前试玩为核心玩法专项 **Gate 3**。开战后可直接点选己方编队和敌方目标，预览攻击距离，战后可逐条查看军令结果。[直达新郑军议](tools/FieldBattle.Cli/Gate3新郑试玩.command) · [从选国开始](artifacts/player/战国-强国之路-Gate3.app) · [战场指挥试玩说明](docs/reports/gate3/验收.md)
+当前试玩为核心玩法专项 **Gate 4**。人才册可换将，战报显示主将专长与成长。捕获敌将后可提出招降条件并任其领兵。[直达新郑军议](tools/FieldBattle.Cli/Gate4新郑试玩.command) · [从选国开始](artifacts/player/战国-强国之路-Gate4.app) · [三战记录与操作说明](docs/reports/gate4/验收.md)
 
-
-用 Unity 6000.3.29f1 打开 UnityClient，在 Assets/Scenes/Bootstrap.unity 点击 Play。构建当前 macOS 试玩包使用编辑器方法 `SliceBuild.BuildGateThree`。
+用 Unity 6000.3.29f1 打开 UnityClient，在 Assets/Scenes/Bootstrap.unity 点击 Play。构建当前 macOS 试玩包使用编辑器方法 `SliceBuild.BuildGateFour`。
 
 ## 试玩路径
 

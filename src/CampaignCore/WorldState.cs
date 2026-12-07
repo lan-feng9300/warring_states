@@ -13,6 +13,7 @@ namespace WarringStates.CampaignCore
     }
     public sealed class CampaignFieldResult
     {
+        public CommanderDeeds? AttackerDeeds, DefenderDeeds;
         public string WinnerId="";
         public FieldLosses Attacker=new FieldLosses(), Defender=new FieldLosses();
     }
@@ -54,6 +55,7 @@ namespace WarringStates.CampaignCore
 
     public sealed class Army
     {
+        public string CommanderKey {get;internal set;}="";
         public string Commander {get;internal set;}="";
         public string Id { get; internal set; } = "";
         public string Nation { get; internal set; } = "";

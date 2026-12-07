@@ -97,10 +97,10 @@ public sealed partial class CampaignBoard
         StartCoroutine(Pulse(t,1.05f,5));Destroy(shade.gameObject,1.05f);Destroy(plate.gameObject,1.05f);
     }
     Dictionary<string,Dictionary<string,int>> portraitSlots;
-    void CourtPortrait(string person,float x,float y,float size){
+    void CourtPortrait(string person,float x,float y,float size,string origin=null){
         Box("肖像金边",x-2,y-2,size+4,size+4,Gold);
         if(player=="Han" && person=="Premier"){Paint("han-zhao",x,y,size,size);return;}
-        int slot=portraitSlots[player][person];
+        int slot=portraitSlots[origin??player][person];
         var portrait=Paint("court-"+person,x,y,size,size);
         const int columns=6, rows=5;
         const float inset=.003f;
