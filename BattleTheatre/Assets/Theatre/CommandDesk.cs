@@ -12,8 +12,10 @@ namespace Hexi
         RectTransform orderPanel;
         Text actorLabel,enemyLabel,budgetLabel,chargeHint;
         int actorIndex,enemyIndex;
+        FieldSquad cueActor, cueTarget;
         void ToggleOrders(){
             if(sim.Complete||replaying)return;
+            cueActor=null;cueTarget=null;
             if(orderPanel==null){
                 var seen=VisibleEnemy();
                 var horse=Own().FirstOrDefault(s=>s.Unit==UnitType.Cavalry && s.Active);
@@ -23,8 +25,8 @@ namespace Hexi
                 orderPanel=Panel("临阵调度",canvas,34,260,645,532,C("27332e"));var p=orderPanel;
                 Label(p,"军令台",20,13,240,52,31,C("f1dfb5"),true);
                 Button(p,"收起",528,16,96,42,ToggleOrders);
-                actorLabel=Button(p,"",20,74,290,47,()=>{actorIndex++;RefreshOrders();});
-                enemyLabel=Button(p,"",325,74,299,47,()=>{enemyIndex++;RefreshOrders();});
+                actorLabel=Button(p,"",20,74,290,47,()=>{cueActor=null;actorIndex++;RefreshOrders();});
+                enemyLabel=Button(p,"",325,74,299,47,()=>{cueTarget=null;enemyIndex++;RefreshOrders();});
                 string[] names={"全军稳守","全军强攻","侧翼包抄","全军撤退","坚守","突击目标","回撤","投入后备","击鼓催阵","死战破阵","声东击西","结束追捕"};
                 var types=new[]{CommandType.Hold,CommandType.Charge,CommandType.FallBack,CommandType.DeployReserve,CommandType.Rally,CommandType.Breakthrough,CommandType.Feint,CommandType.EndPursuit};
                 for(int i=0;i<12;i++){
@@ -38,7 +40,67 @@ namespace Hexi
             }else orderPanel.gameObject.SetActive(!orderPanel.gameObject.activeSelf);
             RefreshOrders();
         }
-        void CloseOrders(){if(orderPanel!=null)orderPanel.gameObject.SetActive(false);}
+        void RefreshTacticalCues(){
+            if(cueTick==sim.Tick)return;
+            cueTick=sim.Tick;
+            friendlyWindow=sim.Opportunity(BattleSide.Player);
+            hostileWindow=sim.Opportunity(BattleSide.Enemy);
+            var guard=sim.ExposedCommander(BattleSide.Player);
+            void Show(Text label,string message){
+                label.transform.parent.gameObject.SetActive(message!=null);
+                if(message!=null)label.text=message+"  ›";
+            }
+            string Hint(TacticalOpportunity cue)=>cue.Action+"　"+cue.Actor.Id+" → "+cue.Target.Id;
+            Show(friendlyCue,guard!=null?"追捕　"+input.Enemy.CommanderId+" 随 "+guard.Id+" 撤退":
+                friendlyWindow==null?null:"战机　"+Hint(friendlyWindow));
+            string Counter(UnitType unit){
+                switch(unit){
+                    case UnitType.Archer:return "敌弓瞄准，可回撤或用盾掩护";
+                    case UnitType.Spear:return "正面枪阵，可换目标或绕侧";
+                    case UnitType.Shield:return "敌盾迫近，可回撤或增援";
+                    default:return "敌骑绕侧，可回防或投入后备";
+                }
+            }
+            Show(hostileCue,hostileWindow==null?null:"威胁　"+hostileWindow.Target.Id+"　"+Counter(hostileWindow.Actor.Unit));
+        }
+
+        void OpenTacticalCue(bool threat){
+            var guard=sim.ExposedCommander(BattleSide.Player);
+            var cue=threat?hostileWindow:friendlyWindow;
+            if(guard==null && cue==null)return;
+            if(orderPanel==null || !orderPanel.gameObject.activeSelf)ToggleOrders();
+            var own=Own();
+            var enemies=OrderTargets();
+            var target=guard ?? (threat?cue.Actor:cue.Target);
+            var actor=guard==null?(threat?cue.Target:cue.Actor):
+                own.Where(s=>s.Active && s.Id!=input.Player.BatteryCrewId)
+                    .OrderBy(s=>Math.Abs(s.X-guard.X)+Math.Abs(s.Y-guard.Y)).FirstOrDefault();
+            cueActor=actor;cueTarget=target;
+            actorIndex=Math.Max(0,Array.IndexOf(own,actor));
+            enemyIndex=Math.Max(0,Array.IndexOf(enemies,target));
+            RefreshOrders();
+        }
+
+        FieldSquad[] OrderTargets(){
+            if(!sim.InPursuit)return VisibleEnemy();
+            var guard=sim.ExposedCommander(BattleSide.Player);
+            return guard==null?Array.Empty<FieldSquad>():new[]{guard};
+        }
+
+        void CloseOrders(){
+            cueActor=null;cueTarget=null;
+            if(orderPanel!=null)orderPanel.gameObject.SetActive(false);
+        }
+
+        bool ResolveCue(FieldSquad[] own,FieldSquad[] enemies){
+            if(cueActor!=null)actorIndex=Array.IndexOf(own,cueActor);
+            if(cueTarget!=null)enemyIndex=Array.IndexOf(enemies,cueTarget);
+            if(actorIndex>=0 && enemyIndex>=0 && (cueActor==null || cueActor.Active))return true;
+            actorIndex=enemyIndex=0;
+            CloseOrders();
+            lastEvent.text="战况已变，重新选择编队或目标";
+            return false;
+        }
         FieldSquad[] Own()=>sim.Squads.Where(s=>s.Side==BattleSide.Player&&s.Soldiers>0&&s.Flight==FlightFate.None).ToArray();
         FieldSquad[] VisibleEnemy()=>sim.Squads.Where(s=>s.Side==BattleSide.Enemy&&s.Active&&!s.Concealed).ToArray();
         FieldSquad ChargeRider(FieldSquad[] own,FieldSquad target){
@@ -48,7 +110,8 @@ namespace Hexi
         }
         void OrderCavalry(){
             if(pending!=null)return;
-            var own=Own();var enemies=VisibleEnemy();
+            var own=Own();var enemies=OrderTargets();
+            if(!ResolveCue(own,enemies))return;
             var target=enemies.Length==0?null:enemies[enemyIndex%enemies.Length];
             var rider=ChargeRider(own,target);
             if(rider==null){
@@ -57,12 +120,13 @@ namespace Hexi
                 RefreshOrders();return;
             }
             if(target==null || sim.Tick+1<sim.LocalReadyAt(BattleSide.Player))return;
-            actorIndex=Array.IndexOf(own,rider);
+            cueActor=rider;actorIndex=Array.IndexOf(own,rider);
             Queue(CommandType.Charge,null);
         }
         void RefreshOrders(){
             if(orderPanel==null||!orderPanel.gameObject.activeSelf)return;
-            var a=Own();var e=VisibleEnemy();
+            var a=Own();var e=OrderTargets();
+            if(!ResolveCue(a,e))return;
             string Name(FieldSquad s)=>UnitName(s)+" · "+s.Id+"　"+s.Soldiers+(s.Reserve?" 后备":"");
             actorLabel.text=a.Length==0?"无可用编队":"我军　"+Name(a[actorIndex%a.Length])+" ›";
             enemyLabel.text=e.Length==0?"无可见目标":"敌军　"+Name(e[enemyIndex%e.Length])+" ›";
@@ -70,11 +134,14 @@ namespace Hexi
             var rider=ChargeRider(a,target);int wait=Math.Max(0,sim.LocalReadyAt(BattleSide.Player)-sim.Tick-1);
             chargeHint.text=rider==null?(a.Any(s=>s.Unit==UnitType.Cavalry&&s.Reserve)?"骑队在后备：先选骑队投入后备":"没有可用骑队"):
                 target==null?"等待可见敌军":$"{rider.Id} 骑队 → {UnitName(target)} {target.Id}"+(wait>0?$"　冷却 {wait} 秒":"");
+            if(sim.InPursuit && target!=null)
+                chargeHint.text="选追兵，再点「突击目标」追赶帅旗 "+target.Id;
             budgetLabel.text=$"军威 {sim.Authority(BattleSide.Player):0}　局部令冷却 {Math.Max(0,sim.LocalReadyAt(BattleSide.Player)-sim.Tick-1)} 秒";
         }
         void Queue(CommandType type,Stance? stance){
             if(pending!=null)return;
-            var a=Own();var e=VisibleEnemy();
+            var a=Own();var e=OrderTargets();
+            if(!ResolveCue(a,e))return;
             var actor=a.Length==0?null:a[actorIndex%a.Length];
             var target=e.Length==0?null:e[enemyIndex%e.Length];
             bool needsActor=type!=CommandType.SetStance&&type!=CommandType.Feint&&type!=CommandType.EndPursuit;

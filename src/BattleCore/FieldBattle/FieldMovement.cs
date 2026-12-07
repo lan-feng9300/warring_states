@@ -66,7 +66,8 @@ namespace WarringStates.BattleCore.FieldBattle
                     next[i] = Towards(s, s.X, Home(s), speed);
                 else if (s.AwaitingArrival)
                 {
-                    var ally = a.Squads.Where(f => f != s && f.Active).OrderBy(f => Distance(s, f)).FirstOrDefault();
+                    var ally = ReinforcementTarget(s);
+                    s.SupportTarget = ally;
                     if (ally != null) next[i] = Towards(s, ally.X, ally.Y, speed);
                     else
                     {
@@ -116,6 +117,24 @@ namespace WarringStates.BattleCore.FieldBattle
                     s.Target=nearby;
                 }
             }
+            if (TacticalBattle)
+            {
+                foreach (var bow in squads.Where(s => s.Active && !s.Concealed && s.Unit == UnitType.Archer &&
+                    s != Army(s.Side).Battery && !s.FallingBack && Army(s.Side).Stance != Stance.Withdraw))
+                {
+                    var seen = Enemy(bow.Side).Squads.Where(f => f.Active && !f.Concealed);
+                    // A nearby attacker can spoil a volley even if a distant unit was marked.
+                    var close = seen.Where(f => Melee(bow, f)).OrderBy(f => Distance(bow, f)).FirstOrDefault();
+                    if (close != null) bow.Target = close;
+                    else if (Army(bow.Side).Stance == Stance.Assault && !bow.Holding && !ActiveChargeOrder(bow) &&
+                        (bow.Target == null || !InRange(bow, bow.Target) || Covered(bow, bow.Target)))
+                    {
+                        var exposed = seen.Where(f => InRange(bow, f) && !Covered(bow, f))
+                            .OrderBy(f => Reach(bow, f)).FirstOrDefault();
+                        if (exposed != null) bow.Target = exposed;
+                    }
+                }
+            }
             // A front rank in physical contact can intercept a charge aimed at the rear.
             foreach (var s in squads.Where(s=>s.DirectedCharge && s.Target!=null && !Melee(s,s.Target))){
                 var screen=Enemy(s.Side).Squads.Where(f=>f.Active && !f.Concealed && Reach(s,f)==0)
@@ -124,6 +143,7 @@ namespace WarringStates.BattleCore.FieldBattle
             }
             foreach (var s in squads.Where(s => s.Active && s.AwaitingArrival))
             {
+                if (TacticalBattle && s.SupportTarget != null && Distance(s, s.SupportTarget) > rules.Deployment.SupportRadius) continue;
                 var near = Army(s.Side).Squads.Where(f => f != s && f.Active && Distance(s, f) <= rules.Deployment.SupportRadius).ToArray();
                 if (near.Length == 0) continue;
                 s.AwaitingArrival = false;

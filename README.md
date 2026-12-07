@@ -1,6 +1,6 @@
 # 战国 · 群雄裂变舆图
 
-当前核心玩法专项试玩可[直达新郑之战](tools/FieldBattle.Cli/新郑试玩.command)，完整游戏位于 [Gate 1 macOS 试玩包](artifacts/player/战国-强国之路-Gate1.app)。[验收记录与调试说明](docs/reports/gate1/验收.md)包含修复前后对照、九组测试和人工试玩步骤。
+当前试玩为核心玩法专项 **Gate 2**。[直达新郑军议](tools/FieldBattle.Cli/Gate2新郑试玩.command) · [从选国开始](artifacts/player/战国-强国之路-Gate2.app) · [战机、反制与追捕的试玩说明](docs/reports/gate2/验收.md)。[Gate 1 的战斗诊断与历史对照](docs/reports/gate1/验收.md)可独立复查。
 
 
 用 Unity 6000.3.29f1 打开 UnityClient，在 Assets/Scenes/Bootstrap.unity 点击 Play。macOS 开发试玩包位于 artifacts/player/战国-强国之路-行军令-0.11.3.app。

@@ -16,15 +16,48 @@ namespace WarringStates.BattleCore.FieldBattle
                 Math.Abs(s.X - GateX(i)) + Math.Abs(s.Y - exitY) <= rules.End.ExitRadius)).ToArray();
         }
 
+        public bool InPursuit => outcome.HasValue && outcome != BattleOutcome.Draw && !Complete;
+
+        public FieldSquad? ExposedCommander(BattleSide side)
+        {
+            if (!TacticalBattle || !InPursuit || side != Winner()) return null;
+            var guard = Enemy(side).CommanderGuard;
+            return guard != null && guard.Soldiers > 0 && guard.Flight == FlightFate.None &&
+                !guard.Concealed && !guard.Reserve ? guard : null;
+        }
+
+        private string? OrderPursuit(BattleCommand c)
+        {
+            var guard = ExposedCommander(c.Side);
+            if (guard == null || c.TargetSquadId != guard.Id || c.TargetZone.HasValue) return "无可追捕的帅旗";
+            var a = Army(c.Side);
+            var actor = a.Squads.FirstOrDefault(s => s.Id == c.SquadId);
+            if (actor == null || !actor.Active || actor == a.Battery) return "编队不可用";
+            if (Tick < a.NextLocal) return "局部令冷却";
+            actor.PursuitTarget = guard;
+            actor.PursuitFrom = Tick + 1;
+            a.NextLocal = Tick + rules.Command.LocalCooldown;
+            return null;
+        }
+
+        private FieldSquad[] Pursuers()
+        {
+            var army = Army(Winner());
+            return army.Squads.Where(s => s.Active && (!TacticalBattle || s != army.Battery)).ToArray();
+        }
+
         private void Pursue()
         {
             var losers = Fugitives().ToArray();
-            var winners = Army(Winner()).Squads.Where(s => s.Active).ToArray();
+            var winners = Pursuers();
             if (losers.Length == 0) { Complete = true; return; }
             var exitY = Home(losers[0]);
             // Foot formations cover their channel. Cavalry close on the nearest fleeing formation.
             var next = winners.Select(s =>
             {
+                var marked = s.PursuitTarget;
+                if (marked != null && Tick >= s.PursuitFrom && marked.Flight == FlightFate.None && marked.Soldiers > 0)
+                    return Towards(s, marked.X, marked.Y, rules.Units[(int)s.Unit].Speed);
                 var target = losers.OrderBy(f => Distance(s, f)).First();
                 var speed = rules.Units[(int)s.Unit].Speed;
                 return s.Unit == UnitType.Cavalry ? Towards(s, target.X, target.Y, speed) :
@@ -37,6 +70,7 @@ namespace WarringStates.BattleCore.FieldBattle
                 var gate = Enumerable.Range(0, 3).OrderBy(i => gates[i]).ThenBy(i => Math.Abs(f.X - GateX(i))).First();
                 var pos = Towards(f, GateX(gate), exitY, rules.End.EscapeSpeed);
                 (f.X, f.Y) = pos;
+                if (TacticalBattle && f.Concealed && TerrainAt(f) == null) f.Concealed = false;
                 if (!gates[gate] && f.Y == exitY && f.X == GateX(gate))
                 {
                     f.Flight = FlightFate.Escaped;
@@ -57,7 +91,7 @@ namespace WarringStates.BattleCore.FieldBattle
 
         private void FinishFlight()
         {
-            var winners = Army(Winner()).Squads.Where(s => s.Active).ToArray();
+            var winners = Pursuers();
             foreach (var f in Fugitives())
             {
                 bool contact = winners.Any(s => Distance(s, f) <= rules.End.ContactRadius);

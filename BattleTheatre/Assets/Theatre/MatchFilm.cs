@@ -12,6 +12,8 @@ namespace Hexi
     {
         sealed class Moment{
             public int Tick;
+            public decimal Shock;
+            public bool Directed;
             public Vector2 Source,Target;
             public string Title,Comment;
         }
@@ -33,8 +35,8 @@ namespace Hexi
         string PlaceName=>CampaignMatch.Current?.Site??"河西秋原";
         string SideName(BattleSide s)=>s==BattleSide.Player?Friendly:Hostile;
         string UnitName(FieldSquad s)=>s.Id==input.Player.BatteryCrewId||s.Id==input.Enemy.BatteryCrewId?"砲队":TroopNames[(int)s.Unit]+"阵";
-        void Record(string title,string text,Vector2 from,Vector2 to){
-            if(!replaying)film.Add(new Moment{Tick=sim.Tick,Title=title,Comment=text,Source=from,Target=to});
+        void Record(string title,string text,Vector2 from,Vector2 to,decimal shock=0,bool directed=false){
+            if(!replaying)film.Add(new Moment{Tick=sim.Tick,Title=title,Comment=text,Source=from,Target=to,Shock=shock,Directed=directed});
         }
         void ShowResult(){
             if(resultSheet!=null)return;
@@ -51,8 +53,11 @@ namespace Hexi
                 Label(p,$"{SideName(a.Side)}军　{a.CommanderId}　{a.CommanderRating:0.0} 分",x,205,375,43,23,gold,true);
                 Label(p,$"完好 {s.Sum(v=>v.Returned):N0}　阵亡 {s.Sum(v=>v.Dead):N0}\n轻伤 {s.Sum(v=>v.LightWounded):N0}　重伤 {s.Sum(v=>v.HeavyWounded):N0}\n被俘 {s.Sum(v=>v.Captured):N0}　逃散 {s.Sum(v=>v.Escaped):N0}",x,257,370,115,20,paper);
             }
-            string[] priority={"侧后破阵","拒马反击","万箭齐发","重步压阵","拒马拦截","砲石落阵","阵线重创"};
-            featured=priority.Select(t=>film.FindIndex(m=>m.Title==t)).Where(i=>i>=0).Take(3).OrderBy(i=>film[i].Tick).ToArray();
+            // Keep three different moments. Prefer measured morale/formation shocks and the player's orders.
+            featured=Enumerable.Range(0,film.Count)
+                .OrderByDescending(i=>film[i].Shock>0 && film[i].Directed)
+                .ThenByDescending(i=>film[i].Shock)
+                .GroupBy(i=>film[i].Title).Select(group=>group.First()).Take(3).ToArray();
             clip=featured.Length>0?featured[0]:0;
             resultSelection=Label(p,"",35,390,745,70,23,gold);
             Button(p,"上一条",35,477,130,47,()=>SelectClip(-1));

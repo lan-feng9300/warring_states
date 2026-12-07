@@ -329,4 +329,133 @@ public class CommandBattleTests
         Assert.That(r.Armies[1].CommanderFlight,Is.EqualTo(r.Armies[1].Squads.Single().Flight));
         Assert.That(r.Armies[1].CommanderFlight,Is.Not.EqualTo(FlightFate.None));
     }
+
+    [TestCase(UnitType.Spear)] [TestCase(UnitType.Shield)]
+    [TestCase(UnitType.Archer)] [TestCase(UnitType.Cavalry)]
+    public void VisibleOpportunityCanLeadToItsOwnHighlight(UnitType unit)
+    {
+        foreach (uint seed in new uint[]{1011,1012,1013})
+        {
+            var actor = Unit("actor",unit,unit == UnitType.Cavalry ? 0 : 2);
+            var enemy = Unit("enemy",unit == UnitType.Spear ? UnitType.Cavalry : UnitType.Archer);
+            enemy.Formation = 48;
+            var input = Match(new[]{actor},new[]{enemy});
+            input.Seed = seed;
+            input.Enemy.Stance = unit == UnitType.Spear ? Stance.Assault : Stance.Steady;
+            input.Player.Stance = unit == UnitType.Cavalry ? Stance.Flank :
+                unit == UnitType.Spear ? Stance.Steady : Stance.Assault;
+            rules.Combat.IdleFormation = 0;
+            rules.Combat.DamageRate = 0;
+            var sim = new FieldBattleSimulation(rules,input);
+            int? preview = null;
+            bool followed = false;
+            while (!sim.Complete)
+            {
+                var step = sim.Advance(Array.Empty<BattleCommand>());
+                if (preview.HasValue && step.Events.Any(e=>e.Type==unit.ToString() && e.SourceSquadId=="actor" && e.TargetSquadId=="enemy"))
+                    followed = true;
+                var cue = sim.Opportunity(BattleSide.Player);
+                if (cue != null && preview == null) preview = sim.Tick;
+            }
+            Assert.That(preview,Is.Not.Null,$"no advance cue for {unit} at seed {seed}");
+            Assert.That(followed,Is.True,$"no subsequent highlight for {unit} at seed {seed}");
+        }
+    }
+
+    [Test]
+    public void NearbyRoutsPropagateOneTickAtATimeAndChooseOneSource()
+    {
+        var first = Unit("A",UnitType.Shield,0);
+        var also = Unit("B",UnitType.Shield,0,2);
+        var middle = Unit("C",UnitType.Shield,1);
+        var far = Unit("D",UnitType.Shield,2);
+        first.Morale=also.Morale=10;
+        middle.Morale=rules.Combat.RoutBelow+1;
+        var input=Match(new[]{first,also,middle,far},new[]{Unit("E",UnitType.Spear)});
+        input.Player.Stance=input.Enemy.Stance=Stance.Steady;
+        var sim=new FieldBattleSimulation(rules,input);
+        var opening=sim.Advance(Array.Empty<BattleCommand>());
+        Assert.That(opening.Events.Count(e=>e.Type=="Rout"),Is.EqualTo(2));
+        Assert.That(opening.Events.Any(e=>e.Type=="Panic"),Is.False);
+        var second=sim.Advance(Array.Empty<BattleCommand>());
+        var shock=second.Events.Single(e=>e.Type=="Panic");
+        Assert.That((shock.SourceSquadId,shock.TargetSquadId,shock.MoraleDelta),
+            Is.EqualTo(("A","C",-rules.Opportunities!.PanicMorale)));
+        Assert.That(second.Events.Any(e=>e.Type=="Rout" && e.SourceSquadId=="C"),Is.True);
+        var third=sim.Advance(Array.Empty<BattleCommand>());
+        Assert.That(third.Events.Single(e=>e.Type=="Panic").TargetSquadId,Is.EqualTo("D"));
+    }
+
+    [Test]
+    public void ReserveReachesShakenLineBeforeBoostingIt()
+    {
+        var reserve=Unit("R",UnitType.Cavalry,0,0);
+        reserve.Role=SquadRole.Reserve;
+        var weak=Unit("W",UnitType.Shield,4);weak.Morale=35;
+        var input=Match(new[]{reserve,Unit("N",UnitType.Spear,0,1),weak},new[]{Unit("E",UnitType.Spear)});
+        input.Player.Stance=input.Enemy.Stance=Stance.Steady;
+        input.Commands=new[]{new BattleCommand{Id="support",Tick=1,Type=CommandType.DeployReserve,SquadId="R"}};
+        var sim=new FieldBattleSimulation(rules,input);
+        var arrivals=new List<BattleEvent>();
+        while(!sim.Complete)arrivals.AddRange(sim.Advance(Array.Empty<BattleCommand>()).Events.Where(e=>e.Type=="ReserveArrival"));
+        Assert.That(arrivals.Select(e=>e.TargetSquadId),Is.EqualTo(new[]{"W"}));
+        Assert.That(arrivals[0].Tick,Is.GreaterThan(1));
+    }
+
+    [Test]
+    public void PursuitOrderMovesFootFormationTowardTheExposedGuard()
+    {
+        var input=Match(new[]{Unit("foot",UnitType.Shield,0)},new[]{Unit("guard",UnitType.Cavalry,5)});
+        input.Enemy.CommanderGuardId="guard";
+        input.Commands=new[]{new BattleCommand{Tick=1,Id="retreat",Side=BattleSide.Enemy,
+            Type=CommandType.SetStance,Stance=Stance.Withdraw}};
+        var sim=new FieldBattleSimulation(rules,input);
+        sim.Advance(Array.Empty<BattleCommand>());
+        Assert.That(sim.ExposedCommander(BattleSide.Player)?.Id,Is.EqualTo("guard"));
+        var order=new BattleCommand{Tick=2,Id="pursue",Type=CommandType.Charge,SquadId="foot",TargetSquadId="guard"};
+        var step=sim.Advance(new[]{order});
+        Assert.That(step.Events.First().Type,Is.EqualTo("Accepted"));
+        var control=new FieldBattleSimulation(rules,input);
+        for(int i=0;i<3;i++)control.Advance(Array.Empty<BattleCommand>());
+        sim.Advance(Array.Empty<BattleCommand>());
+        Assert.That(sim.Squads[0].X,Is.GreaterThan(control.Squads[0].X));
+        var restored=FieldBattleSimulation.Restore(rules,input,sim.Save());
+        while(!sim.Complete)sim.Advance(Array.Empty<BattleCommand>());
+        while(!restored.Complete)restored.Advance(Array.Empty<BattleCommand>());
+        Assert.That(JsonConvert.SerializeObject(restored.Report()),Is.EqualTo(JsonConvert.SerializeObject(sim.Report())));
+    }
+
+    [TestCase(true)] [TestCase(false)]
+    public void AssaultArchersPreferAnOpenShotButRespectAMarkedShield(bool marked)
+    {
+        rules.Units[(int)UnitType.Archer].Range=100;
+        var input=Match(new[]{Unit("bow",UnitType.Archer)},
+            new[]{Unit("shield",UnitType.Shield),Unit("open",UnitType.Spear,5)});
+        input.Enemy.Stance=Stance.Steady;
+        if(marked)input.Commands=new[]{new BattleCommand{Tick=1,Id="mark",Type=CommandType.Charge,
+            SquadId="bow",TargetSquadId="shield"}};
+        var sim=new FieldBattleSimulation(rules,input);
+        for(int tick=0;tick<3;tick++)sim.Advance(Array.Empty<BattleCommand>());
+        Assert.That(sim.Squads[0].TargetId,Is.EqualTo(marked?"shield":"open"));
+        if(marked)Assert.That(sim.Opportunity(BattleSide.Player),Is.Null);
+    }
+
+    [Test]
+    public void AWaitingReserveNeedsDeploymentBeforeChasingACommander()
+    {
+        var reserve=Unit("R",UnitType.Cavalry,0,0);reserve.Role=SquadRole.Reserve;
+        var input=Match(new[]{Unit("line",UnitType.Shield),reserve},new[]{Unit("guard",UnitType.Spear)});
+        input.Enemy.CommanderGuardId="guard";
+        input.Commands=new[]{new BattleCommand{Id="retire",Tick=1,Type=CommandType.SetStance,
+            Side=BattleSide.Enemy,Stance=Stance.Withdraw}};
+        var sim=new FieldBattleSimulation(rules,input);
+        sim.Advance(Array.Empty<BattleCommand>());
+        var step=sim.Advance(new[]{
+            new BattleCommand{Id="early",Tick=2,Type=CommandType.Charge,SquadId="R",TargetSquadId="guard"},
+            new BattleCommand{Id="deploy",Tick=2,Type=CommandType.DeployReserve,SquadId="R"},
+            new BattleCommand{Id="chase",Tick=2,Type=CommandType.Charge,SquadId="R",TargetSquadId="guard"},
+            new BattleCommand{Id="repeat",Tick=2,Type=CommandType.Charge,SquadId="line",TargetSquadId="guard"}});
+        Assert.That(step.Events.Take(4).Select(e=>e.Type),
+            Is.EqualTo(new[]{"Rejected","Accepted","Accepted","Rejected"}));
+    }
 }

@@ -1,0 +1,89 @@
+using System;
+using System.Linq;
+
+namespace WarringStates.BattleCore.FieldBattle
+{
+    public sealed class TacticalOpportunity
+    {
+        public FieldSquad Actor { get; }
+        public FieldSquad Target { get; }
+        public string Action { get; }
+        public int Remaining { get; }
+
+        internal TacticalOpportunity(FieldSquad actor, FieldSquad target, string action, int remaining)
+        {
+            Actor = actor;
+            Target = target;
+            Action = action;
+            Remaining = remaining;
+        }
+    }
+
+    public sealed partial class FieldBattleSimulation
+    {
+        // Based only on visible positions and preparations. Reading a cue never consumes a roll.
+        public TacticalOpportunity? Opportunity(BattleSide side)
+        {
+            if (!TacticalBattle || outcome.HasValue || Army(side).Stance == Stance.Withdraw) return null;
+            TacticalOpportunity? best = null;
+            foreach (var s in Army(side).Squads)
+            {
+                var f = s.Target;
+                if (!s.Active || s.Concealed || s.FallingBack || s.AwaitingArrival || s == Army(side).Battery ||
+                    f == null || !f.Active || f.Concealed) continue;
+                var rule = rules.Highlights[(int)s.Unit];
+                int horizon = rules.Opportunities!.ApproachTicks;
+                if (s.Formation < rule.MinFormation || s.Energy < Math.Max(rule.MinEnergy, rule.Cost) ||
+                    s.NextHighlight > Tick + horizon) continue;
+                int remaining;
+                string action;
+                switch (s.Unit)
+                {
+                    case UnitType.Spear:
+                        if (f.Unit != UnitType.Cavalry || f.Target != s || !f.Moving || f.RunUp == 0 ||
+                            !Front(s, f) || Reach(s, f) > rules.Deployment.MeleeRange + ApproachReach(f, horizon)) continue;
+                        action = s.Bracing ? "守住枪阵迎骑" : "骑队逼近，枪兵可坚守";
+                        remaining = Math.Max(1, rule.Prepare - (s.Bracing ? s.Prepared : 0));
+                        break;
+                    case UnitType.Shield:
+                        if (!Front(s, f) || !WeakFront(f) || PressuredFlank(s) ||
+                            Reach(s, f) > rules.Units[(int)s.Unit].Range + ApproachReach(s, horizon)) continue;
+                        action = "敌阵疲弱，盾兵可压阵";
+                        remaining = Math.Max(1, rule.Prepare - (s.PreparedTarget == f ? s.Prepared : 0));
+                        break;
+                    case UnitType.Archer:
+                        if (!InRange(s, f) || Melee(s, f) || Covered(s, f) || s.Moved) continue;
+                        action = "射界已开，弓兵可齐射";
+                        remaining = Math.Max(1, rule.Prepare - (s.PreparedTarget == f ? s.Prepared : 0));
+                        break;
+                    default:
+                        bool turningFlank = s.Flanking && s.OnFlankLane && s.Moving;
+                        if (!PinnedOrDisordered(s, f) || (Front(f, s) && !turningFlank) || Braced(f, s) ||
+                            Reach(s, f) > rules.Deployment.MeleeRange + ApproachReach(s, horizon)) continue;
+                        action = turningFlank ? "骑队绕侧，准备接敌" : "敌侧暴露，骑兵可破阵";
+                        remaining = Math.Max(1, rule.Prepare - s.RunUp);
+                        break;
+                }
+                remaining = Math.Max(remaining, s.NextHighlight - Tick);
+                if (best == null || remaining < best.Remaining)
+                    best = new TacticalOpportunity(s, f, action, remaining);
+            }
+            return best;
+        }
+
+        private decimal ApproachReach(FieldSquad s, int ticks) => ticks * rules.Units[(int)s.Unit].Speed *
+            (s.DirectedCharge ? rules.Tactics.CavalrySprint : 1) * (TerrainAt(s)?.SpeedFactor ?? 1);
+
+        private FieldSquad? ReinforcementTarget(FieldSquad reserve)
+        {
+            var allies = Army(reserve.Side).Squads.Where(s => s != reserve && s.Active && (!TacticalBattle || !s.AwaitingArrival));
+            if (TacticalBattle)
+            {
+                var threatened = allies.Where(s => s.Morale < rules.Ai.RallyBelow)
+                    .OrderBy(s => s.Morale).ThenBy(s => Distance(reserve, s)).FirstOrDefault();
+                if (threatened != null) return threatened;
+            }
+            return allies.OrderBy(s => Distance(reserve, s)).FirstOrDefault();
+        }
+    }
+}

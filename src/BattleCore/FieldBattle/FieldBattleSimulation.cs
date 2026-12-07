@@ -105,7 +105,21 @@ namespace WarringStates.BattleCore.FieldBattle
             }
             if (outcome.HasValue)
             {
-                if (!Complete) Pursue();
+                if (!Complete)
+                {
+                    var winner = Army(Winner());
+                    var guard = ExposedCommander(winner.Side);
+                    if (guard != null && winner.Controller.HasValue && Tick % rules.Ai.Interval == 0 &&
+                        Tick >= winner.NextLocal && !winner.Squads.Any(s => s.PursuitTarget == guard))
+                    {
+                        var pursuer = winner.Squads.Where(s => s.Active && s != winner.Battery)
+                            .OrderBy(s => Distance(s, guard) / rules.Units[(int)s.Unit].Speed).FirstOrDefault();
+                        if (pursuer != null) Dispatch(new BattleCommand {
+                            Id = FormattableString.Invariant($"npc/{winner.Side}/{Tick}/pursue"), Tick = Tick,
+                            Side = winner.Side, Type = CommandType.Charge, SquadId = pursuer.Id, TargetSquadId = guard.Id });
+                    }
+                    Pursue();
+                }
             }
             else
             {
@@ -115,6 +129,7 @@ namespace WarringStates.BattleCore.FieldBattle
                 MoveFormations();
                 TraceState("移动与增援后");
                 ResolveCombat();
+                ApplyPanic();
                 DetermineOutcome();
             }
             TraceState("结算后");
@@ -152,6 +167,33 @@ namespace WarringStates.BattleCore.FieldBattle
             return e;
         }
 
+        private bool TacticalBattle => commandBattle && rules.Opportunities != null;
+
+        private void QueuePanic(FieldSquad source)
+        {
+            if (!TacticalBattle || source.Reserve || source.Flight != FlightFate.None) return;
+            // FieldArmy stores squads in ordinal ID order. A recipient takes one shock next tick.
+            foreach (var ally in Army(source.Side).Squads)
+                if (ally.Active && ally.PanicSource == null && Tick + 1 >= ally.NextPanic &&
+                    Distance(ally, source) <= rules.Deployment.SupportRadius)
+                    ally.PanicSource = source;
+        }
+
+        private void ApplyPanic()
+        {
+            if (!TacticalBattle) return;
+            foreach (var ally in squads)
+            {
+                var source = ally.PanicSource;
+                ally.PanicSource = null;
+                if (source == null || !ally.Active) continue;
+                decimal lost = Math.Min(ally.Morale, rules.Opportunities!.PanicMorale);
+                ally.Morale -= lost;
+                ally.NextPanic = Tick + rules.Opportunities.PanicCooldown;
+                Log("Panic", source, ally, "附近友军溃败").MoraleDelta = -lost;
+            }
+        }
+
         private void DetermineOutcome()
         {
             foreach (var army in armies)
@@ -159,6 +201,7 @@ namespace WarringStates.BattleCore.FieldBattle
                 foreach (var s in army.Squads.Where(s => !s.Routed && (s.Soldiers == 0 || s.Morale < rules.Combat.RoutBelow)))
                 {
                     s.Routed = true;
+                    QueuePanic(s);
                     var enemy = Enemy(s.Side);
                     enemy.Authority = Math.Min(rules.Command.AuthorityMax, enemy.Authority + rules.Command.RoutGain);
                     Log("Rout", s, null, s.Soldiers==0 ? "兵力耗尽" : "士气低于溃败线");

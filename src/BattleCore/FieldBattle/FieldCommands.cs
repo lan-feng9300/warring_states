@@ -26,6 +26,9 @@ namespace WarringStates.BattleCore.FieldBattle
             var p = rules.Command;
             if (outcome.HasValue)
             {
+                if (TacticalBattle && InPursuit && c.Side == Winner() && c.Type == CommandType.DeployReserve)
+                    return DeployReserve(a, c.SquadId);
+                if (TacticalBattle && c.Type == CommandType.Charge) return OrderPursuit(c);
                 if (c.Type != CommandType.EndPursuit || c.Side != Winner() || Complete) return "战局已定";
                 FinishFlight();
                 Complete = true;
@@ -44,13 +47,7 @@ namespace WarringStates.BattleCore.FieldBattle
             var target = Enemy(a.Side).Squads.FirstOrDefault(u => u.Id == c.TargetSquadId && u.Active && !u.Concealed);
             if (c.TargetSquadId != null && target == null) return "目标无效";
             if (c.TargetZone.HasValue && !Enum.IsDefined(typeof(BattleZone), c.TargetZone.Value)) return "战区无效";
-            if (c.Type == CommandType.DeployReserve)
-            {
-                if (s == null || !s.Reserve || s.Routed || s.Soldiers == 0) return "无待命预备队";
-                s.Reserve = false;
-                s.AwaitingArrival = true;
-                return null;
-            }
+            if (c.Type == CommandType.DeployReserve) return DeployReserve(a, c.SquadId);
             if (c.Type == CommandType.EnterWoodland)
             {
                 if (s == null || !s.Active || s.Unit != UnitType.Cavalry || cover.Length == 0) return "无可用伏骑或林地";
@@ -96,6 +93,16 @@ namespace WarringStates.BattleCore.FieldBattle
                 s!.BuffCommandId = c.Id;
                 s.BuffUntil = Tick + p.BreakthroughDuration;
             }
+            return null;
+        }
+
+        private string? DeployReserve(FieldArmy army, string? id)
+        {
+            var reserve = army.Squads.FirstOrDefault(s => s.Id == id);
+            if (reserve == null || !reserve.Reserve || reserve.Routed || reserve.Soldiers == 0 ||
+                reserve.Flight != FlightFate.None) return "无待命预备队";
+            reserve.Reserve = false;
+            reserve.AwaitingArrival = !InPursuit;
             return null;
         }
 
@@ -148,11 +155,21 @@ namespace WarringStates.BattleCore.FieldBattle
                 AiTemplate.BaitAndCounter => extended,
                 _ => pressured || spent || foe.Energy < rules.Combat.TiredEnergy
             };
-            if (reserve != null && reinforce)
+            if (reserve != null && (reinforce || (TacticalBattle && weak.Morale < rules.Ai.RallyBelow)))
                 Send(CommandType.DeployReserve, reserve);
             if (Tick >= a.NextLocal)
             {
-                if (spear != null && foes.Any(f => f.Unit == UnitType.Cavalry && Front(spear, f) && Distance(spear, f) <= rules.Deployment.SupportRadius))
+                var threat = Opportunity(Enemy(a.Side).Side);
+                var opening = Opportunity(a.Side);
+                if (threat != null && threat.Actor.Unit == UnitType.Cavalry && threat.Target.Unit == UnitType.Spear &&
+                    !threat.Target.Holding && Front(threat.Target, threat.Actor))
+                    Send(CommandType.Hold, threat.Target);
+                else if (threat != null && threat.Actor.Unit == UnitType.Archer &&
+                    threat.Target.Morale < rules.Ai.RallyBelow && !threat.Target.FallingBack)
+                    Send(CommandType.FallBack, threat.Target);
+                else if (opening != null && opening.Actor.Unit == UnitType.Shield && opening.Actor.Holding && desired == Stance.Assault)
+                    Send(CommandType.Charge, opening.Actor, opening.Target);
+                else if (spear != null && foes.Any(f => f.Unit == UnitType.Cavalry && Front(spear, f) && Distance(spear, f) <= rules.Deployment.SupportRadius))
                     Send(CommandType.Hold, spear);
                 else if (desired == Stance.Flank && cavalry != null)
                     Send(CommandType.Charge, cavalry, foes.OrderBy(f => f.Unit == UnitType.Spear).ThenBy(f => Distance(cavalry, f)).First());

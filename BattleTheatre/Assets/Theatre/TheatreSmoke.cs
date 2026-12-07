@@ -60,6 +60,34 @@ namespace Hexi
             ExecuteEvents.Execute(handle,e,ExecuteEvents.beginDragHandler);e.position=to;
             ExecuteEvents.Execute(handle,e,ExecuteEvents.dragHandler);ExecuteEvents.Execute(handle,e,ExecuteEvents.endDragHandler);
         }
+        Texture2D CaptureFieldFrame(){
+            if(!Application.isBatchMode)return ScreenCapture.CaptureScreenshotAsTexture();
+            // A batch Player has no window backbuffer. Render its camera and UGUI into one texture.
+            var ui=canvas.GetComponent<Canvas>();
+            var mode=ui.renderMode;
+            var uiCamera=ui.worldCamera;
+            var plane=ui.planeDistance;
+            var sort=ui.sortingOrder;
+            var saved=eye.targetTexture;
+            var active=RenderTexture.active;
+            var target=RenderTexture.GetTemporary(1280,720,24);
+            try{
+                eye.targetTexture=target;
+                ui.renderMode=RenderMode.ScreenSpaceCamera;ui.worldCamera=eye;ui.planeDistance=1;ui.sortingOrder=short.MaxValue;
+                Canvas.ForceUpdateCanvases();
+                eye.Render();
+                RenderTexture.active=target;
+                var frame=new Texture2D(target.width,target.height,TextureFormat.RGB24,false);
+                frame.ReadPixels(new Rect(0,0,target.width,target.height),0,0);
+                frame.Apply();
+                return frame;
+            }finally{
+                RenderTexture.active=active;eye.targetTexture=saved;
+                ui.planeDistance=plane;ui.worldCamera=uiCamera;ui.renderMode=mode;ui.sortingOrder=sort;
+                RenderTexture.ReleaseTemporary(target);
+                Canvas.ForceUpdateCanvases();
+            }
+        }
         IEnumerator CaptureCampaignMatch(){
             yield return new WaitForSecondsRealtime(.4f);
             var events=EventSystem.current;
@@ -67,6 +95,31 @@ namespace Hexi
             events.GetComponent<StandaloneInputModule>().inputOverride=smokeMouse;
             Press(briefPanel.transform,"点兵布阵   →");yield return null;
             Press(deploymentPanel,"鸣鼓开战");
+            if(Environment.GetCommandLineArgs().Contains("--gate2-smoke")){
+                while(friendlyWindow==null && !sim.Complete && sim.Tick<40){Advance();UpdateHud();yield return null;}
+                Check(friendlyWindow!=null,"no player opportunity before contact");
+                var screenshots=Environment.GetEnvironmentVariable("CAMPAIGN_SCREENSHOTS");
+                if(!string.IsNullOrEmpty(screenshots)){
+                    System.IO.Directory.CreateDirectory(screenshots);
+                    yield return new WaitForEndOfFrame();
+                    var frame=CaptureFieldFrame();
+                    System.IO.File.WriteAllBytes(System.IO.Path.Combine(screenshots,"field-opportunity.png"),frame.EncodeToPNG());
+                    Destroy(frame);
+                }
+                var opportunity=friendlyWindow;
+                Click(friendlyCue.GetComponentInParent<Button>());
+                Check(Own()[actorIndex].Id==opportunity.Actor.Id && OrderTargets()[enemyIndex].Id==opportunity.Target.Id,
+                    "cue selected a different formation or target");
+                yield return new WaitForEndOfFrame();
+                Press(orderPanel,"突击目标");
+                Check(pending!=null && pending.TargetSquadId==opportunity.Target.Id,"cue order not queued");
+                var id=pending.Id;
+                Advance();UpdateHud();
+                Check(orders.Any(o=>o.Id==id) && sim.LocalReadyAt(WarringStates.BattleCore.BattleSide.Player)>sim.Tick,
+                    "cue order not accepted");
+                Debug.Log($"GATE2_CUE {opportunity.Actor.Id} → {opportunity.Target.Id} {opportunity.Action}");
+                yield return null;
+            }
             if(Environment.GetCommandLineArgs().Contains("--gate1-smoke")){
                 yield return new WaitForEndOfFrame();
                 Press(hud.transform,"打开军令");yield return new WaitForEndOfFrame();
@@ -93,7 +146,7 @@ namespace Hexi
             while(!sim.Complete){
                 if(!savedField && sim.Tick>=24 && !string.IsNullOrEmpty(dir)){
                     yield return new WaitForEndOfFrame();
-                    var frame=ScreenCapture.CaptureScreenshotAsTexture();
+                    var frame=CaptureFieldFrame();
                     System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir,"field-contact.png"),frame.EncodeToPNG());
                     Destroy(frame);savedField=true;
                 }
@@ -102,7 +155,7 @@ namespace Hexi
             }
             if(!string.IsNullOrEmpty(dir)){
                 yield return new WaitForEndOfFrame();
-                var shot=ScreenCapture.CaptureScreenshotAsTexture();
+                var shot=CaptureFieldFrame();
                 System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir,"field-result.png"),shot.EncodeToPNG());Destroy(shot);
             }
             Debug.Log($"CAMPAIGN_FIELD id={input.BattleId} player={input.Player.CommanderId} enemy={input.Enemy.CommanderId} outcome={sim.Report().Outcome}");

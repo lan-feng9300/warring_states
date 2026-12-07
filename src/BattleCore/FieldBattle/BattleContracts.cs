@@ -113,7 +113,9 @@ namespace WarringStates.BattleCore.FieldBattle
         internal bool IntendedMove, AwaitingArrival, Holding, FallingBack, Moved, Flanking;
         internal int LocalFrom, LocalUntil, Prepared, RunUp, NextHighlight, Controlled, TrappedDead;
         internal string LocalCommandId = "", BuffCommandId = "";
-        internal int BuffUntil;
+        internal int BuffUntil, NextPanic;
+        internal FieldSquad? PanicSource, PursuitTarget, SupportTarget;
+        internal int PursuitFrom;
         internal CommandType? Local;
         internal string? OrderedTarget;
         internal BattleZone? OrderedZone;

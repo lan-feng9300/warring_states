@@ -29,8 +29,19 @@ namespace WarringStates.BattleCore.FieldBattle
         private bool Charging(FieldSquad s) => s.Unit == UnitType.Cavalry && s.Active && !s.FallingBack &&
             s.Target != null && Melee(s, s.Target) && s.RunUp >= rules.Highlights[(int)UnitType.Cavalry].Prepare;
 
+        private bool PressuredFlank(FieldSquad s) => Enemy(s.Side).Squads.Any(e => e.Active && !e.Concealed &&
+            e.Target == s && Melee(s, e) && !Front(s, e));
+
+        private bool WeakFront(FieldSquad f) => f.Formation <= rules.Combat.WeakFormation || f.Energy < rules.Combat.TiredEnergy;
+
+        private bool PinnedOrDisordered(FieldSquad s, FieldSquad f) =>
+            f.Formation <= rules.Combat.WeakFormation || Army(s.Side).Squads.Any(ally =>
+                ally != s && ally.Active && ally.Target == f && Melee(ally, f));
+
         private bool Covered(FieldSquad archer, FieldSquad target)
         {
+            if (TacticalBattle && target.Unit == UnitType.Shield && target.Formation >= rules.Combat.CoverFormation &&
+                Front(target, archer)) return true;
             foreach (var shield in Army(target.Side).Squads.Where(s => s.Active && s.Unit == UnitType.Shield && s.Holding &&
                 s.Formation >= rules.Combat.CoverFormation && Distance(s, target) <= rules.Deployment.SupportRadius && Front(s, archer)))
             {
@@ -164,9 +175,8 @@ namespace WarringStates.BattleCore.FieldBattle
                     cause = "坚守迎击正面冲锋";
                     break;
                 case UnitType.Shield:
-                    window = !s.Holding && (a.Stance == Stance.Assault || ActiveChargeOrder(s)) && Front(f, s) &&
-                        (f.Formation <= p.WeakFormation || f.Energy < p.TiredEnergy) &&
-                        !Enemy(s.Side).Squads.Any(e => e.Active && e.Target == s && Melee(s, e) && !Front(s, e));
+                    window = !s.Holding && (a.Stance == Stance.Assault || ActiveChargeOrder(s)) &&
+                        (TacticalBattle ? Front(s, f) : Front(f, s)) && WeakFront(f) && !PressuredFlank(s);
                     Prepare(s, f, window);
                     cause = "正面持续压迫弱阵";
                     break;
@@ -176,13 +186,12 @@ namespace WarringStates.BattleCore.FieldBattle
                     cause = "静止锁定且无盾遮护";
                     break;
                 default:
-                    window = charge && !blocked && !Front(f, s) && (f.Formation <= p.WeakFormation ||
-                        a.Squads.Any(ally => ally != s && ally.Active && ally.Target == f && Melee(ally, f)));
+                    window = charge && !blocked && !Front(f, s) && PinnedOrDisordered(s, f);
                     cause = "助跑侧击受牵制或破损编队";
                     break;
             }
             bool ambush = s.Unit == UnitType.Cavalry && s.AmbushUntil >= Tick && !Front(f, s) && Melee(s, f);
-            if (ambush)
+            if (ambush && (!TacticalBattle || (!blocked && Tick >= s.NextHighlight && s.Energy >= Math.Max(rule.Cost, rule.MinEnergy) && s.Formation >= rule.MinFormation)))
             {
                 h.Cause = "林地伏骑侧后突袭";
                 h.Morale = rule.Morale;
@@ -213,6 +222,7 @@ namespace WarringStates.BattleCore.FieldBattle
             var f = h.Target;
             var rule = rules.Highlights[(int)s.Unit];
             s.NextHighlight = Tick + rule.Cooldown;
+            if (TacticalBattle) s.Prepared = 0;
             s.Energy = Stat(s.Energy - rule.Cost);
             decimal morale = Math.Min(f.Morale, h.Morale), formation = Math.Min(f.Formation, h.Formation);
             f.Morale -= morale;

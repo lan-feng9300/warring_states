@@ -9,6 +9,7 @@ namespace WarringStates.BattleCore.FieldBattle
     {
         public string Version = "";
         public int TickSeconds;
+        public OpportunityRules? Opportunities;
         public TacticalRules Tactics = new TacticalRules();
         public DeploymentRules Deployment = new DeploymentRules();
         public TroopRules[] Units = Array.Empty<TroopRules>();
@@ -25,6 +26,8 @@ namespace WarringStates.BattleCore.FieldBattle
             bool Fraction(decimal value) => value >= 0 && value <= 1;
             bool Stat(decimal value) => value >= 0 && value <= 100;
             bool Nonnegative(params decimal[] values) => values.All(v => v >= 0);
+            if (Opportunities != null && (!Stat(Opportunities.PanicMorale) || Opportunities.PanicCooldown < 1 || Opportunities.ApproachTicks < 1))
+                throw new ArgumentException("Invalid tactical opportunity rules.");
             var d = Deployment;
             if (string.IsNullOrWhiteSpace(Version) || TickSeconds != 1 || d.Columns != 6 || d.Rows != 4 ||
                 d.MaxSquads != 8 || d.MaxReserves < 0 || d.MaxReserves > 2 || d.Cell <= 0 || d.RearInset < 0 ||
@@ -76,6 +79,11 @@ namespace WarringStates.BattleCore.FieldBattle
         }
     }
 
+    public sealed class OpportunityRules
+    {
+        public decimal PanicMorale;
+        public int PanicCooldown, ApproachTicks;
+    }
     public sealed class DeploymentRules
     {
         public int Columns, Rows, MaxSquads, MaxReserves;
