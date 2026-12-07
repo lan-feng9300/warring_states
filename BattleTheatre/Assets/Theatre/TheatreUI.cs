@@ -15,7 +15,20 @@ namespace Hexi
         Text friendlyCue, hostileCue;
         TacticalOpportunity friendlyWindow, hostileWindow;
         int cueTick = -1;
-        bool showHighlights=true;
+        bool showHighlights=true,keyMoments;
+        int watchUntilTick;
+        readonly System.Collections.Generic.HashSet<string> watchedOpenings=new System.Collections.Generic.HashSet<string>();
+        void WatchOpening(TacticalOpportunity cue){
+            if(cue==null || !keyMoments)return;
+            var general=cue.Actor.Side==BattleSide.Player?CampaignMatch.Current?.Player:CampaignMatch.Current?.Enemy;
+            if(cue.Actor.Unit!=UnitType.Cavalry && cue.Actor.Unit!=UnitType.Spear &&
+                general?.Specialty!=(int)cue.Actor.Unit)return;
+            string key=cue.Actor.Id+"/"+cue.Target.Id;
+            if(watchedOpenings.Add(key))watchUntilTick=Math.Max(watchUntilTick,sim.Tick+cue.Remaining+1);
+        }
+        float PlaybackRate=>!keyMoments || selectedBand!=null || paused?CommandSpeed:
+            sim.InPursuit || sim.Tick<watchUntilTick || focusUntil>visualTime || orderPanel!=null && orderPanel.gameObject.activeSelf?
+            Mathf.Min(1,speed):Mathf.Max(2,speed);
         Text highlightSetting;
         Text stanceStatus;
         readonly Button[] stanceButtons=new Button[3];
@@ -50,7 +63,13 @@ namespace Hexi
                 showHighlights=!showHighlights;
                 highlightSetting.text=showHighlights?"高光特写 · 开":"高光特写 · 关";
             });
-            clock=Label(top,"",568,13,304,49,25,paper,false,TextAnchor.MiddleCenter);
+            keyMoments=CampaignMatch.Current!=null;
+            Text pace=null;
+            pace=Button(top,keyMoments?"关键时刻":"完整指挥",511,15,120,46,()=>{
+                keyMoments=!keyMoments;pace.text=keyMoments?"关键时刻":"完整指挥";
+                cueTick=-1;
+            });
+            clock=Label(top,"",640,13,244,49,25,paper,false,TextAnchor.MiddleCenter);
             Label(top,Hostile,1348,16,55,43,29,C("df8c68"),true,TextAnchor.MiddleCenter);
             Button(top,"敌军战况",939,14,165,50,ToggleIntel,true);
             weiCount=Label(top,"",1130,17,210,42,21,paper,false,TextAnchor.MiddleRight);
@@ -71,9 +90,9 @@ namespace Hexi
                     ()=>{if(pending==null)SubmitOrder(CommandType.SetStance,stance,null,null);});
                 stanceButtons[i]=label.GetComponentInParent<Button>();
             }
-            pauseText=Button(bottom,"暂停",754,19,103,44,TogglePause);speedText=Button(bottom,"1×",869,19,80,44,()=>speed=speed==1?2:speed==2?.5f:1);
+            pauseText=Button(bottom,"暂停",754,19,103,44,TogglePause);speedText=Button(bottom,"1×",869,19,80,44,()=>{keyMoments=false;pace.text="完整指挥";speed=speed==1?2:speed==2?.5f:1;});
             zoomText=Button(bottom,"近观",961,19,98,44,()=>closeView=!closeView);
-            Button(bottom,"打开军令",1071,19,139,44,ToggleOrders);if(CampaignMatch.Current==null)Button(bottom,"重开军议",1222,19,182,44,()=>UnityEngine.SceneManagement.SceneManager.LoadScene(0));
+            Button(bottom,"打开军令",1071,19,139,44,ToggleOrders);if(CampaignMatch.Current==null)Button(bottom,"重开军议",1222,19,182,44,Restart);
             friendlyCue=Button(h,"战机",28,87,515,40,()=>OpenTacticalCue(false));
             hostileCue=Button(h,"敌情",28,132,515,40,()=>OpenTacticalCue(true));
             friendlyCue.transform.parent.gameObject.SetActive(false);
@@ -115,7 +134,7 @@ namespace Hexi
                 if(general.Specialty>=0)scout.text+=$" · {general.Doctrine}";
                 if(CampaignMatch.Current.Enemy.Specialty>=0)briefDetail.text+=" · "+CampaignMatch.Current.Enemy.Doctrine;
                 ambush.text="已探明敌阵　"+ShapeNames[(int)input.Enemy.Shape];
-                if(general.Specialty>=0)ambush.text+=$"\n我方{TroopNames[general.Specialty]}队开战阵型 +{general.FormationBonus:0.##}";
+                if(general.Specialty>=0)ambush.text+="\n"+new[]{"留枪正面迎骑，等敌骑撞上枪阵。","让盾队顶住正面，等敌阵露出破绽。","让弓队站定，等敌人离开盾阵掩护。","等前排牵住敌人，再让骑队绕侧。"}[general.Specialty];
                 return;
             }
             briefDetail.text="阵法   "+data["Formation"]+"       主将   "+data["Personality"];
@@ -133,7 +152,7 @@ namespace Hexi
             for(int i=0;i<stanceButtons.Length;i++)
                 stanceButtons[i].interactable=i!=(int)stance && stance!=Stance.Withdraw &&
                     wait==0 && pending==null && !sim.InPursuit && !sim.Complete;
-            speedText.text=CommandSpeed+"×";pauseText.text=paused?"继续":"暂停";zoomText.text=closeView?"全阵":"近观";
+            speedText.text=PlaybackRate+"×";pauseText.text=paused?"继续":"暂停";zoomText.text=closeView?"全阵":"近观";
             float rem=focusUntil-visualTime;focus.SetActive(showHighlights && selectedBand==null && rem>0 && visualTime-breakTime>1.15f);
             if(rem>0){var vp=eye.WorldToViewportPoint(focusPoint);spot.SetVector("_Center",new Vector4(vp.x,vp.y,0,0));spot.SetFloat("_Strength",.66f*Mathf.Clamp01(rem*4));
                 focusText.text=caption+"！";focusText.color=Color.Lerp(C("c96b4e"),C("ffdc80"),Mathf.Clamp01(rem*2));}

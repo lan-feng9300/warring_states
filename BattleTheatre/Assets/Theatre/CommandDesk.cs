@@ -12,7 +12,10 @@ namespace Hexi
         RectTransform orderPanel;
         Text actorLabel,enemyLabel,budgetLabel,chargeHint;
         int actorIndex,enemyIndex;
-        Text withdrawLabel;
+        BattleOutcome? battleOutcome;
+        Text withdrawLabel, primaryOrder, secondaryOrder, moreOrders;
+        RectTransform extraOrders;
+        bool expandedOrders;
         void ResetWithdraw(){if(withdrawLabel!=null)withdrawLabel.text="全军撤退";}
         FieldSquad cueActor, cueTarget;
         void ToggleOrders(){
@@ -25,27 +28,40 @@ namespace Hexi
                 var archer=seen.Where(s=>s.Unit==UnitType.Archer && s.Id!=input.Enemy.BatteryCrewId)
                     .OrderBy(s=>horse==null?0:Math.Abs(s.X-horse.X)+Math.Abs(s.Y-horse.Y)).FirstOrDefault();
                 enemyIndex=Math.Max(0,Array.IndexOf(seen,archer));
-                orderPanel=Panel("临阵调度",canvas,34,260,645,532,C("27332e"));var p=orderPanel;p.GetComponent<Image>().raycastTarget=true;
-                Label(p,"军令台",20,13,240,52,31,C("f1dfb5"),true);
-                Button(p,"收起",528,16,96,42,ToggleOrders);
-                actorLabel=Button(p,"",20,74,290,47,()=>{cueActor=null;actorIndex++;RefreshOrders();});
-                enemyLabel=Button(p,"",325,74,299,47,()=>{cueTarget=null;enemyIndex++;RefreshOrders();});
-                string[] names={"全军稳守","全军强攻","侧翼包抄","全军撤退","坚守","突击目标","回撤","投入后备","击鼓催阵","死战破阵","声东击西","结束追捕"};
-                var types=new[]{CommandType.Hold,CommandType.Charge,CommandType.FallBack,CommandType.DeployReserve,CommandType.Rally,CommandType.Breakthrough,CommandType.Feint,CommandType.EndPursuit};
-                for(int i=0;i<12;i++){
-                    int n=i;var label=Button(p,names[i],20+(i%4)*153,145+(i/4)*62,145,48,
-                        ()=>{
-                            if(n==3 && withdrawLabel.text=="全军撤退"){withdrawLabel.text="确认撤退";return;}
-                            ResetWithdraw();
-                            Queue(n<4?CommandType.SetStance:types[n-4],n<4?(Stance?)n:null);
-                        });
-                    if(n==3)withdrawLabel=label;
+                orderPanel=Panel("临阵调度",canvas,24,0,550,206,C("27332e"));
+                orderPanel.anchorMin=orderPanel.anchorMax=Vector2.zero;
+                orderPanel.anchoredPosition=new Vector2(24,350);
+                var p=orderPanel;p.GetComponent<Image>().raycastTarget=true;
+                Label(p,"临阵军令",16,6,205,42,27,C("f1dfb5"),true);
+                moreOrders=Button(p,"更多军令",314,8,116,36,()=>{expandedOrders=!expandedOrders;RefreshOrders();});
+                Button(p,"收起",440,8,94,36,CloseOrders);
+                actorLabel=Button(p,"",16,54,254,40,()=>{cueActor=null;actorIndex++;RefreshOrders();});
+                enemyLabel=Button(p,"",280,54,254,40,()=>{cueTarget=null;enemyIndex++;RefreshOrders();});
+                chargeHint=Label(p,"",16,98,518,44,18,C("f3d49d"));
+                primaryOrder=Button(p,"突击目标",16,150,254,44,()=>{
+                    var a=Own();if(a.Length==0)return;
+                    var unit=a[actorIndex%a.Length];
+                    Queue(unit.Reserve?CommandType.DeployReserve:CommandType.Charge,null);
+                },true);
+                secondaryOrder=Button(p,"坚守",280,150,254,44,()=>Queue(sim.InPursuit?CommandType.EndPursuit:CommandType.Hold,null));
+                extraOrders=Place("其他军令",p,0,205,550,140);
+                void Extra(string name,int col,int row,Action action){
+                    Button(extraOrders,name,16+col*132,row*43,122,38,action);
                 }
-                Button(p,"骑兵冲锋",20,337,155,52,OrderCavalry,true);
-                chargeHint=Label(p,"",187,333,437,60,19,C("f3d49d"));
-                Button(p,"伏骑入林 / 出击",20,432,245,48,()=>{Maneuver();if(pending!=null)CloseOrders();});
-                budgetLabel=Label(p,"",275,425,352,65,17,C("e4bb72"));
-            }else orderPanel.gameObject.SetActive(!orderPanel.gameObject.activeSelf);
+                Extra("回撤",0,0,()=>Queue(CommandType.FallBack,null));
+                Extra("骑兵冲锋",1,0,OrderCavalry);
+                Extra("伏骑入林 / 出击",2,0,()=>{Maneuver();if(pending!=null)CloseOrders();});
+                withdrawLabel=Button(extraOrders,"全军撤退",412,0,122,38,()=>{
+                    if(withdrawLabel.text=="确认撤退")Queue(CommandType.SetStance,Stance.Withdraw);
+                    else withdrawLabel.text="确认撤退";
+                });
+                Extra("击鼓催阵",0,1,()=>Queue(CommandType.Rally,null));
+                Extra("死战破阵",1,1,()=>Queue(CommandType.Breakthrough,null));
+                Extra("声东击西",2,1,()=>Queue(CommandType.Feint,null));
+                budgetLabel=Label(extraOrders,"",16,87,514,34,17,C("e4bb72"));
+            }else if(orderPanel.gameObject.activeSelf){CloseOrders();return;}
+            else orderPanel.gameObject.SetActive(true);
+            expandedOrders=false;
             RefreshOrders();
         }
         void RefreshTacticalCues(){
@@ -53,14 +69,17 @@ namespace Hexi
             cueTick=sim.Tick;
             friendlyWindow=sim.Opportunity(BattleSide.Player);
             hostileWindow=sim.Opportunity(BattleSide.Enemy);
+            WatchOpening(friendlyWindow);WatchOpening(hostileWindow);
             var guard=sim.ExposedCommander(BattleSide.Player);
             void Show(Text label,string message){
                 label.transform.parent.gameObject.SetActive(message!=null);
                 if(message!=null)label.text=message+"  ›";
             }
             string Hint(TacticalOpportunity cue)=>cue.Action+"　"+FormationName(cue.Actor.Id)+" → "+FormationName(cue.Target.Id);
+            var general=CampaignMatch.Current?.Player;
+            string lead=friendlyWindow!=null && general?.Specialty==(int)friendlyWindow.Actor.Unit?general.Commander+"所部　":"战机　";
             Show(friendlyCue,guard!=null?"追捕　"+input.Enemy.CommanderId+" 随 "+FormationName(guard.Id)+" 撤退":
-                friendlyWindow==null?null:"战机　"+Hint(friendlyWindow));
+                friendlyWindow==null?null:lead+Hint(friendlyWindow));
             string Counter(UnitType unit){
                 switch(unit){
                     case UnitType.Archer:return "敌弓瞄准，可回撤或用盾掩护";
@@ -145,11 +164,26 @@ namespace Hexi
             actorLabel.text=a.Length==0?"无可用编队":"我军　"+Name(a[actorIndex%a.Length])+" ›";
             enemyLabel.text=e.Length==0?"无可见目标":"敌军　"+Name(e[enemyIndex%e.Length])+" ›";
             var target=e.Length==0?null:e[enemyIndex%e.Length];
-            var rider=ChargeRider(a,target);int wait=Math.Max(0,sim.LocalReadyAt(BattleSide.Player)-sim.Tick-1);
-            chargeHint.text=rider==null?(a.Any(s=>s.Unit==UnitType.Cavalry&&s.Reserve)?"骑队在后备：先选骑队投入后备":"没有可用骑队"):
-                target==null?"等待可见敌军":$"{FormationName(rider.Id)} → {FormationName(target.Id)}"+(wait>0?$"　冷却 {wait} 秒":"");
-            if(sim.InPursuit && target!=null)
-                chargeHint.text="选追兵，再点「突击目标」追赶帅旗 "+FormationName(target.Id);
+            var unit=a.Length>0?a[actorIndex%a.Length]:null;
+            bool pursuit=sim.InPursuit;
+            bool canOrder=!pursuit || battleOutcome==BattleOutcome.PlayerVictory;
+            bool extra=expandedOrders && !pursuit;
+            extraOrders.gameObject.SetActive(extra);
+            moreOrders.transform.parent.gameObject.SetActive(!pursuit);
+            moreOrders.text=extra?"简要军令":"更多军令";
+            int height=extra?337:206;
+            orderPanel.sizeDelta=new Vector2(550,height);
+            orderPanel.anchoredPosition=new Vector2(24,height+140);
+            int wait=Math.Max(0,sim.LocalReadyAt(BattleSide.Player)-sim.Tick-1);
+            bool reserve=unit!=null && unit.Reserve;
+            primaryOrder.text=reserve?"投入后备":pursuit?"追击帅旗":"突击目标";
+            secondaryOrder.text=pursuit?"结束追捕":"坚守";
+            primaryOrder.GetComponentInParent<Button>().interactable=canOrder && pending==null && unit!=null &&
+                (reserve || (unit.Active && target!=null && (wait==0 && (!pursuit || unit.Id!=input.Player.BatteryCrewId))));
+            secondaryOrder.GetComponentInParent<Button>().interactable=canOrder && pending==null && (pursuit || (unit!=null && unit.Active && wait==0));
+            chargeHint.text=!canOrder?"我军正在撤离。":pursuit?(target==null?"敌帅已离开视野，可收兵。":"敌帅 "+input.Enemy.CommanderId+" 随"+FormationName(target.Id)+"撤离。"):
+                reserve?"后备一旦入场，本战不能再撤回后备。":
+                wait>0?$"局部令还需 {wait} 秒":unit==null?"无可用编队":sim.DescribeAction(unit,FormationName);
             budgetLabel.text=$"军威 {sim.Authority(BattleSide.Player):0}　局部令冷却 {Math.Max(0,sim.LocalReadyAt(BattleSide.Player)-sim.Tick-1)} 秒";
         }
         void Queue(CommandType type,Stance? stance){

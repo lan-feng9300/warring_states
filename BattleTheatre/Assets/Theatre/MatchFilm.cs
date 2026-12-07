@@ -11,7 +11,8 @@ namespace Hexi
     public sealed partial class Theatre
     {
         sealed class Moment{
-            public int Tick;
+            public int Tick, Priority;
+            public string Subject, TrackedSquad;
             public decimal Shock;
             public bool Directed;
             public Vector2 Source,Target;
@@ -26,14 +27,14 @@ namespace Hexi
         Text switchList;
         FieldBattleSimulation finished;
         RectTransform resultSheet,replayStrip;
-        Text replayCaption,replayNumber,resultSelection;
+        Text replayCaption,replayNumber,resultSelection,replayFlag;
         bool replaying;
         int clip;
         float reelTime;
         const float ClipSeconds=5;
         string Friendly=>CampaignMatch.Current?.Player.Nation??"韩";
         string Hostile=>CampaignMatch.Current?.Enemy.Nation??"魏";
-        string PlaceName=>CampaignMatch.Current?.Site??"河西秋原";
+        string PlaceName=>CampaignMatch.Current?.Site??(ambushTrial?"河西林口":"河西秋原");
         string SideName(BattleSide s)=>s==BattleSide.Player?Friendly:Hostile;
         readonly Dictionary<string,string> formationNames=new Dictionary<string,string>();
         string FormationName(string id)=>formationNames[id];
@@ -47,8 +48,8 @@ namespace Hexi
                 formationNames.Add(squad.Id,nation+troop+ordinal+"队");
             }
         }
-        void Record(string title,string text,Vector2 from,Vector2 to,decimal shock=0,bool directed=false){
-            if(!replaying)film.Add(new Moment{Tick=sim.Tick,Title=title,Comment=text,Source=from,Target=to,Shock=shock,Directed=directed});
+        void Record(string title,string text,Vector2 from,Vector2 to,decimal shock=0,bool directed=false,int priority=0,string subject=null,string trackedSquad=null){
+            if(!replaying)film.Add(new Moment{Tick=sim.Tick,Title=title,Comment=text,Source=from,Target=to,Shock=shock,Directed=directed,Priority=priority,Subject=subject,TrackedSquad=trackedSquad});
         }
         void ShowResult(){
             if(resultSheet!=null)return;
@@ -85,9 +86,12 @@ namespace Hexi
             }
             // Keep three different moments. Prefer measured morale/formation shocks and the player's orders.
             featured=Enumerable.Range(0,film.Count)
-                .OrderByDescending(i=>film[i].Shock>0 && film[i].Directed)
+                .Where(i=>film[i].Priority>0)
+                .OrderByDescending(i=>film[i].Priority)
+                .ThenByDescending(i=>film[i].Directed)
                 .ThenByDescending(i=>film[i].Shock)
                 .GroupBy(i=>film[i].Title).Select(group=>group.First()).Take(3).ToArray();
+            showAll=featured.Length==0;
             clip=featured.Length>0?featured[0]:0;
             resultSelection=Label(p,"",35,390+offset,745,70,23,gold);
             Button(p,"上一条",35,477+offset,130,47,()=>SelectClip(-1));
@@ -95,23 +99,24 @@ namespace Hexi
             var play=Button(p,"查看集锦",326,477+offset,225,47,PlayClip,true);
             play.transform.parent.GetComponent<Button>().interactable=film.Count>0;
             switchList=Button(p,"全部纪事",565,477+offset,217,47,()=>{showAll=!showAll;var list=ClipSet();if(list.Length>0)clip=list[0];SelectClip(0);});
+            switchList.GetComponentInParent<Button>().interactable=featured.Length>0;
             if(commandHistory.Count>0){
                 Text history=null;
                 history=Button(p,"军令回看",35,545+offset,487,80,()=>ShowOrderHistory(history,1));
                 ShowOrderHistory(history,0);
             }
-            if(CampaignMatch.Current==null)Button(p,"返回军议",585,563,200,47,Restart);
+            if(CampaignMatch.Current==null)Button(p,ambushTrial?"再演练一次":"返回军议",585,563,200,47,Restart);
             else Button(p,"结算并返回地图",550,563+offset,235,47,()=>match.Settle(r));
             SelectClip(0);
         }
-        void Restart()=>UnityEngine.SceneManagement.SceneManager.LoadScene(0);
+        void Restart()=>UnityEngine.SceneManagement.SceneManager.LoadScene("Field");
         void SelectClip(int delta){
             if(film.Count==0){resultSelection.text="本场无关键事件";return;}
             var list=ClipSet();var current=Math.Max(0,Array.IndexOf(list,clip));
             var index=(current+delta+list.Length)%list.Length;clip=list[index];var m=film[clip];
-            switchList.text=showAll?"查看精选":"全部纪事（"+film.Count+"）";
+            switchList.text=featured.Length==0?"本场无精选":showAll?"查看精选":"全部纪事（"+film.Count+"）";
             string detail=m.Title=="万箭齐发"?"　"+m.Comment.Split('·')[0].Trim():"";
-            resultSelection.text=$"{(showAll?"战场纪事":"本场精选")}　{index+1} / {list.Length}\n第 {m.Tick} 秒　{m.Title}"+detail;
+            resultSelection.text=$"{(showAll?"战场纪事":"本场精选")}　{index+1} / {list.Length}\n第 {m.Tick} 秒　{m.Subject} {m.Title}"+detail;
         }
         void PlayClip(){
             if(film.Count==0||finished==null)return;
@@ -141,18 +146,35 @@ namespace Hexi
                 replayNumber=Label(upper,"",27,2,450,42,18,C("dec58f"));
                 var back=Button(upper,"返回战报",0,4,130,38,EndClip);
                 var br=(RectTransform)back.transform.parent;br.anchorMin=br.anchorMax=new Vector2(1,1);br.anchoredPosition=new Vector2(-151,-4);
+                replayFlag=Label(replayStrip,"",0,0,220,40,24,C("ffedbc"),true,TextAnchor.MiddleCenter);
+                var flagOutline=replayFlag.gameObject.AddComponent<Outline>();flagOutline.effectColor=C("533729");
                 var lower=Panel("下遮幅",replayStrip,0,0,1440,94,C("181c19"));
                 lower.anchorMin=Vector2.zero;lower.anchorMax=new Vector2(1,0);lower.sizeDelta=new Vector2(0,94);lower.anchoredPosition=new Vector2(0,94);
                 replayCaption=Label(lower,"",20,6,1400,80,29,C("faeccc"),true,TextAnchor.MiddleCenter);
                 replayCaption.rectTransform.anchorMax=new Vector2(1,1);replayCaption.rectTransform.sizeDelta=new Vector2(-40,80);
             }
             replayStrip.gameObject.SetActive(true);replayNumber.text=$"战 场 集 锦　/　第 {m.Tick} 秒　　 0.5 ×";
-            replayCaption.text=m.Comment;
+            UpdateReplayCaption();
             foreach(var b in bands.Values)b.PauseDust(false);
+        }
+        void UpdateReplayCaption(){
+            var moment=film[clip];
+            bool tracking=moment.TrackedSquad!=null && bands.ContainsKey(moment.TrackedSquad);
+            replayFlag.gameObject.SetActive(tracking);
+            if(tracking){
+                var position=eye.WorldToViewportPoint(bands[moment.TrackedSquad].Position+Vector2.up*2.1f);
+                replayFlag.rectTransform.anchoredPosition=new Vector2(position.x*canvas.rect.width-110,
+                    (position.y-1)*canvas.rect.height-2);
+                replayFlag.text=moment.Subject+" · "+FormationName(moment.TrackedSquad);
+            }
+            replayCaption.text=sim.Tick>=moment.Tick?moment.Comment:
+                moment.Title=="帅旗被俘"?moment.Subject+"正在撤离，追兵能截住帅旗吗？":
+                moment.Title=="拒马拦截"?"敌骑逼近，枪阵能否接住这次冲锋？":
+                moment.Title=="侧后破阵"?"骑队正在绕侧，敌阵会被冲开吗？":"第 "+moment.Tick+" 秒 · 接敌前";
         }
         BattleCommand[] OrdersAt(int tick)=>orders.Where(c=>c.Tick==tick).ToArray();
         void EndClip(){
-            whinny.Stop();replaying=false;sim=finished;BindSimulation();
+            FinishHero();whinny.Stop();replaying=false;sim=finished;BindSimulation();
             volley.Clear();fallen.Clear();impacts.Clear();damage.Clear();stoneAim.Clear();focusUntil=0;shake=0;breakTime=-100;
             foreach(var b in bands.Values){b.Animate(1,0,0,false);b.PauseDust(true);}
             replayStrip.gameObject.SetActive(false);resultSheet.gameObject.SetActive(true);UpdateLossNotices();FrameCamera(0);

@@ -62,6 +62,9 @@ namespace Hexi
                     stagger[slots[(recoilSlot+7*j)%after]]=.32f+(j%3)*.05f;
             }
         }
+        public Sprite ChargeSprite=>poses[1];
+        public Sprite StandardSprite=>banner.sprite;
+        public Sprite ShadowSprite=>shadow.sprite;
         readonly Sprite[] poses;
         readonly SpriteRenderer banner;
         readonly Transform health,morale;

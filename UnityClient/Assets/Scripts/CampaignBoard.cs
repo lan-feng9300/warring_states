@@ -28,7 +28,12 @@ public sealed partial class CampaignBoard : MonoBehaviour
     string Candidate(string id)=>cfg.Nations.First(n=>n.Id==player).Roster.First(p=>p.Id==id).Name;
     static string Delta(decimal v)=>v.ToString("+0.0;-0.0;0.0");
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-    static void Launch(){if(FindAnyObjectByType<CampaignBoard>()==null)new GameObject("韩国经营台").AddComponent<CampaignBoard>();}
+    static void Launch(){
+        if(Environment.GetCommandLineArgs().Contains("--hero-preview")){
+            UnityEngine.SceneManagement.SceneManager.LoadScene("Field");return;
+        }
+        if(FindAnyObjectByType<CampaignBoard>()==null)new GameObject("韩国经营台").AddComponent<CampaignBoard>();
+    }
     void Start(){
         Application.targetFrameRate=30;Application.runInBackground=true;
         new GameObject("Camera").AddComponent<Camera>().backgroundColor=Ink;

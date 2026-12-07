@@ -55,7 +55,13 @@ namespace Hexi
             shapeNote=Label(head,"",612,12,405,60,20,gold);
             startStatus=Label(head,"",1015,10,194,72,19,cream,false,TextAnchor.MiddleCenter);
             Button(head,"鸣鼓开战",1218,21,190,50,Begin,true);
-            var board=Panel("编制与库存",p,1004,112,404,274,ink);
+            var detail=Place("阵位微调",p,0,0,1440,900);
+            Text toggle=null;
+            toggle=Button(p,"微调阵位",24,112,150,44,()=>{
+                detail.gameObject.SetActive(!detail.gameObject.activeSelf);
+                toggle.text=detail.gameObject.activeSelf?"收起微调":"微调阵位";
+            });
+            var board=Panel("编制与库存",detail,1004,112,404,274,ink);
             var jade=C("a6d4c7");
             Panel("卷边",board,0,0,404,3,jade);
             Label(board,"我方 · "+Friendly+"军兵籍",18,8,368,40,25,cream,true);
@@ -68,8 +74,8 @@ namespace Hexi
             stockText=Label(board,"",20,123,365,88,19,cream);
             Button(board,"减编",20,218,100,42,()=>ResizeCard(-1));Button(board,"增编",129,218,100,42,()=>ResizeCard(1));
             Button(board,"投入后备",237,218,146,42,()=>SendBack());
-            BuildIntelPanel(p,false);
-            var tray=Panel("编队牌",p,0,755,1440,145,ink);
+            BuildIntelPanel(detail,false);
+            var tray=Panel("编队牌",detail,0,755,1440,145,ink);
             deployMessage=Label(tray,"拖动兵牌至阵位，拖动金色箭头设置朝向。",25,5,667,37,17,gold);
             selectedDoctrine=Label(tray,"",676,5,734,37,19,cream,false,TextAnchor.MiddleRight);
             cards=new Text[draft.Length];
@@ -81,16 +87,18 @@ namespace Hexi
             }
             for(int row=0;row<4;row++)for(int col=0;col<6;col++){
                 int c=col,r=row;
-                var t=Button(p,Zone(col,row),0,0,57,27,()=>PlaceCard(chosenCard,c,r));
+                var t=Button(detail,Zone(col,row),0,0,57,27,()=>PlaceCard(chosenCard,c,r));
                 t.fontSize=14;cells[col,row]=(RectTransform)t.transform.parent;
             }
-            var pointer=Button(p,"➜",0,0,54,36,()=>Turn((draft[chosenCard].FacingOctant+1)%8),true);
+            var pointer=Button(detail,"➜",0,0,54,36,()=>Turn((draft[chosenCard].FacingOctant+1)%8),true);
             headingText=pointer;headingHandle=(RectTransform)pointer.transform.parent;
             headingText.rectTransform.pivot=new Vector2(.5f,.5f);
             headingText.rectTransform.anchoredPosition=new Vector2(27,-18);
             headingHandle.GetComponent<Image>().color=C("ad8343");
             var drag=headingHandle.gameObject.AddComponent<FieldDrag>();
             drag.Move=DragFacing;drag.End=DragFacing;
+            detail.gameObject.SetActive(false);
+            toggle.transform.parent.SetAsLastSibling();
             head.SetAsLastSibling();
             SelectShape(ArmyFormation.CraneWing);
         }

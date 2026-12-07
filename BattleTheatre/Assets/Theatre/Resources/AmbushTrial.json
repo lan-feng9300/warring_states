@@ -2,9 +2,9 @@
   "BattleId":"河西林口伏击演练","Seed":1011,"CommandBattle":true,
   "Woodland":[{"Left":0,"Right":6,"Near":53,"Far":63,"SpeedFactor":0.65,"AmbushTicks":8}],
   "Player":{"CommanderId":"韩昭","Shape":"CraneWing","Stance":"Steady","Squads":[
-    {"Id":"H6","Unit":"Cavalry","Column":0,"Row":3,"Soldiers":850,"Training":75,"Energy":90,"Formation":85,"Morale":87},
+    {"Id":"H6","Unit":"Cavalry","Column":0,"Row":3,"Soldiers":850,"Training":75,"Energy":90,"Formation":98,"Morale":87},
     {"Id":"H1","Unit":"Shield","Column":5,"Row":3,"Soldiers":900,"Training":75,"Energy":80,"Formation":80,"Morale":74}]},
   "Enemy":{"CommanderId":"魏将","Shape":"Arrowhead","Stance":"Steady","Squads":[
-    {"Id":"W2","Unit":"Archer","Column":3,"Row":3,"Soldiers":650,"Training":70,"Energy":74,"Formation":67,"Morale":36},
+    {"Id":"W2","Unit":"Archer","Column":3,"Row":3,"Soldiers":650,"Training":70,"Energy":74,"Formation":45,"Morale":36},
     {"Id":"W4","Unit":"Shield","Column":5,"Row":1,"Soldiers":900,"Training":70,"Energy":80,"Formation":80,"Morale":76}]}
 }

@@ -73,7 +73,8 @@ namespace Hexi
                 match.Player.Muster(input.Player);match.Enemy.Muster(input.Enemy);
                 input.BattleId=match.Id;input.Seed=match.Seed;
             }
-            ambushTrial=captureDir!=null && Array.IndexOf(args,"--ambush-film")>=0;
+            bool preview=args.Contains("--hero-preview");
+            ambushTrial=preview || (captureDir!=null && args.Contains("--ambush-film"));
             if(ambushTrial)SetTrialArmies();
             NameFormations(input.Player,Friendly);NameFormations(input.Enemy,Hostile);
             sim=new FieldBattleSimulation(rules,input);new AutumnPlain().Build(transform,input.Woodland);volley=new Volley(transform);
@@ -86,6 +87,7 @@ namespace Hexi
             }
             CreateUI();Brief();FrameCamera(0);
             if(CampaignMatch.Current!=null && args.Any(arg=>arg=="--gate4-smoke" || arg=="--gate1-smoke" || arg=="--capture-campaign" || arg=="--capture-construction" || arg=="--capture-minor" || arg=="--capture-realms"))StartCoroutine(CaptureCampaignMatch());
+            if(preview && captureDir==null)StartCoroutine(PlayHeroTrial());
             if(captureDir!=null)StartCoroutine(ambushTrial?CaptureAmbushFilm():CaptureRun());
         }
         StreamWriter diagnostic;
@@ -143,7 +145,7 @@ namespace Hexi
                     sim.Trace=null;diagnostic.Dispose();diagnostic=null;
                 }
             }
-            if(!replaying)FollowOrder(result);
+            if(!replaying){FollowOrder(result);battleOutcome=result.Outcome;}
             if(pending!=null){
                 var feedback=result.Events.FirstOrDefault(e=>e.ContributingCommandIds.Contains(pending.Id));
                 if(feedback?.Type=="Accepted"){
@@ -167,6 +169,14 @@ namespace Hexi
                 impacts.Add((hit,visualTime+delay));
             }
             foreach(var e in result.Events){
+                if((e.Type=="Enclosed" || e.Type=="Capture") && e.TargetSquadId!=null &&
+                    bands.TryGetValue(e.TargetSquadId,out var guard)){
+                    var army=guard.Squad.Side==BattleSide.Player?input.Player:input.Enemy;
+                    if(army.CommanderGuardId==guard.Squad.Id && guard.Squad.Soldiers>0){
+                        Record("帅旗被俘",FormationName(guard.Squad.Id)+"撤离受阻，"+army.CommanderId+"落入敌手。",
+                            guard.Destination,guard.Destination,priority:4,subject:army.CommanderId,trackedSquad:guard.Squad.Id);
+                    }
+                }
                 if(e.SourceSquadId==null || !bands.TryGetValue(e.SourceSquadId,out var b))continue;
                 if(e.Type=="ForestSortie" && !warming){
                     whinny.pitch=replaying?.9f:1f;whinny.Play();
@@ -194,7 +204,12 @@ namespace Hexi
                 if(e.Type=="ChargeBlocked" && bands.TryGetValue(e.TargetSquadId,out var stopped) && stopped.Squad.Side==BattleSide.Player){
                     caption="冲锋受阻";focusPoint=b.Destination;focusUntil=visualTime+1;lastEvent.text=$"{FormationName(stopped.Squad.Id)} 被正面枪阵截住";
                 }
-                if(e.Type=="ChargeBlocked")Record("拒马拦截",$"{SideName(b.Squad.Side)}军枪列迎住正面骑阵。",b.Destination,b.Destination);
+                if(e.Type=="ChargeBlocked" && bands.TryGetValue(e.TargetSquadId,out var charging)){
+                    string leader=b.Squad.Side==BattleSide.Player?input.Player.CommanderId:input.Enemy.CommanderId;
+                    Record("拒马拦截",$"{leader}所部{FormationName(b.Squad.Id)}截住{FormationName(charging.Squad.Id)}，取消了这次正面冲锋的爆发。",
+                        b.Destination,charging.Destination,priority:2,subject:leader,trackedSquad:b.Squad.Id);
+                    Spotlight(leader+"所部 · 拦下冲锋",b.Destination);
+                }
                 if((e.Type=="Panic" || e.Type=="ReserveArrival") && bands.TryGetValue(e.TargetSquadId,out var affected)){
                     var name=e.Type=="Panic"?"友军动摇":"预备增援";
                     lastEvent.text=$"{name}　{FormationName(affected.Squad.Id)} 士气 {e.MoraleDelta:+0.#;-0.#;0}";
@@ -202,7 +217,8 @@ namespace Hexi
                 }
                 string title=e.Type switch{"Archer"=>"万箭齐发","Spear"=>"拒马反击","Cavalry"=>"侧后破阵","Shield"=>"重步压阵",_=>null};
                 if(e.Type=="ChargeBlocked"||e.Type=="Spear")b.Brace();if(title==null)continue;
-                caption=title;focusPoint=b.Position;bands.TryGetValue(e.TargetSquadId??"",out var f);if(f!=null)focusPoint=f.Destination+Vector2.up*.8f;
+                bands.TryGetValue(e.TargetSquadId??"",out var f);
+                var point=f!=null?f.Destination:b.Destination;
                 if(e.Type=="Cavalry" && f!=null){
                     breakTime=visualTime;breakPoint=f.Destination+Vector2.up*.65f;
                     f.BreakRanks();volley.Scatter(breakPoint);shake=.8f;
@@ -212,6 +228,13 @@ namespace Hexi
                 string command=b.Squad.Side==BattleSide.Player?input.Player.CommanderId:input.Enemy.CommanderId;
                 string foe=bands.TryGetValue(e.TargetSquadId??"",out var hit)?FormationName(hit.Squad.Id):"敌阵";
                 bool directed=e.ContributingCommandIds.Any(id=>orders.Any(o=>o.Id==id));
+                bool hero=e.Type=="Cavalry" && f!=null && b.Squad.Side==BattleSide.Player &&
+                    (directed || e.Reason=="林地伏骑侧后突袭" || CampaignMatch.Current?.Player.Specialty==(int)UnitType.Cavalry);
+                if(hero && showHighlights && (!paused || replaying) && !warming && heroStage==null && (replaying?
+                    sim.Tick==film[clip].Tick && film[clip].TrackedSquad==b.Squad.Id:sim.Tick>=lastHeroTick+12)){
+                    if(!replaying)lastHeroTick=sim.Tick;
+                    StartHero(b,f,$"{foe}　阵型 {e.FormationDelta:0.#}　士气 {e.MoraleDelta:0.#}"+(f.Squad.Routed?"　·　溃退":""));
+                }
                 string action=directed?"我方军令参与":"编队执行";
                 if(e.Type=="Archer"){
                     var targetOrder=orders.LastOrDefault(o=>o.Type==CommandType.Charge &&
@@ -225,11 +248,16 @@ namespace Hexi
                 if(!replaying && b.Squad.Side==BattleSide.Player && firstSpecialtyMoment==null &&
                     CampaignMatch.Current?.Player.Specialty==(int)b.Squad.Unit)
                     firstSpecialtyMoment=$"第 {sim.Tick} 秒　{FormationName(b.Squad.Id)}对{foe}发动{title}";
-                Record(title,$"{action} · {command}所部{FormationName(b.Squad.Id)}{(e.Reason=="林地伏骑侧后突袭"?"冲出林地，":"，")}{title}，直取{foe}，士气 {e.MoraleDelta:0.#}、阵型 {e.FormationDelta:0.#}。",b.Destination,focusPoint,
-                    -e.MoraleDelta-e.FormationDelta,directed);
-                focusUntil=visualTime+1.15f;shake=Mathf.Max(shake,.11f);lastEvent.text=$"第 {sim.Tick} 秒   {(SideName(b.Squad.Side)+"军")} · {title}";
+                Record(title,$"{action} · {command}所部{FormationName(b.Squad.Id)}{(e.Reason=="林地伏骑侧后突袭"?"冲出林地，":"，")}{title}，直取{foe}，士气 {e.MoraleDelta:0.#}、阵型 {e.FormationDelta:0.#}。",b.Destination,point,
+                    -e.MoraleDelta-e.FormationDelta,directed, hero?5:f!=null && f.Squad.Routed?3:e.Type=="Cavalry"?2:0,command,b.Squad.Id);
+                if(f!=null && f.Squad.Routed)Spotlight(command+"所部 · "+foe+"溃退",point);
+                lastEvent.text=$"第 {sim.Tick} 秒   {(SideName(b.Squad.Side)+"军")} · {title}";
             }
-            if(sim.Complete && !replaying)ShowResult();
+            if(sim.Complete && !replaying && heroStage==null)ShowResult();
+        }
+        void Spotlight(string title,Vector2 point){
+            caption=title;focusPoint=point;focusUntil=visualTime+1.5f;
+            shake=Mathf.Max(shake,.11f);
         }
         void StepVisuals(float dt,float progress){
             visualTime+=dt;
@@ -253,19 +281,22 @@ namespace Hexi
             if(finished!=null&&!replaying)return;
             if(!replaying && Input.GetKeyDown(KeyCode.Space)){if(!started)Begin();else TogglePause();}
             if(Input.GetKeyDown(KeyCode.Z))closeView=!closeView;
-            if(replaying){reelTime+=FrameSeconds;if(reelTime>=ClipSeconds){EndClip();FrameCamera(0);return;}}
-            float dt=replaying?.5f*FrameSeconds:paused?0:Mathf.Min(Time.unscaledDeltaTime,.1f)*CommandSpeed;
+            bool inHero=heroStage!=null;
+            if(replaying && !inHero){reelTime+=FrameSeconds;if(reelTime>=ClipSeconds){EndClip();FrameCamera(0);return;}}
+            float dt=replaying?.5f*FrameSeconds:paused?0:Mathf.Min(Time.unscaledDeltaTime,.1f)*PlaybackRate;
+            if(inHero)dt=(!replaying && paused || heroAge<HeroWindup)?0:.2f*FrameSeconds;
             if(started){
                 float remaining=dt;
                 while(remaining>0 && !sim.Complete){
                     float part=Mathf.Min(remaining,1-slice);slice+=part;remaining-=part;
                     StepVisuals(part,slice);
-                    if(slice>=1){slice=0;Advance();}
+                    if(slice>=1){slice=0;Advance();if(!inHero && heroStage!=null)break;}
                 }
                 if(sim.Complete)StepVisuals(remaining,1);
             }else foreach(var band in bands.Values)band.Animate(1,0,visualTime,false);
-            FrameCamera(dt);if(preparing)PositionCells();if(!replaying)UpdateHud();
+            FrameCamera(dt);if(replaying)UpdateReplayCaption();if(preparing)PositionCells();if(!replaying)UpdateHud();
             if(started)UpdateLossNotices();
+            if(heroStage!=null)DrawHero(paused && !replaying?0:FrameSeconds);
         }
         void FrameCamera(float dt){
             float size=Mathf.Max(15.2f,28.3f/eye.aspect)*(closeView?.76f:1);
