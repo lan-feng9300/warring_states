@@ -216,14 +216,23 @@ namespace Hexi
                 }
                 yield return new WaitForEndOfFrame();
                 string reward=CampaignMatch.Current.Rewards(sim.Report());
-                Check(resultSheet.GetComponentsInChildren<Text>().Any(t=>t.text.StartsWith(reward,StringComparison.Ordinal)),"career reward absent from report");
+                var visible=string.Join("\n",resultSheet.GetComponentsInChildren<Text>().Select(t=>t.text));
+                Check(reward.Split('\n').All(line=>visible.Contains(line)),"career reward absent from report");
                 Debug.Log("GATE4_REPORT "+key+" "+reward);
                 if(!string.IsNullOrEmpty(briefDir)){
                     var shot=CaptureFieldFrame();
                     System.IO.File.WriteAllBytes(System.IO.Path.Combine(briefDir,key+"-战后.png"),shot.EncodeToPNG());Destroy(shot);
                     yield return new WaitForEndOfFrame();
                 }
-                Press(resultSheet,"结算并返回地图");yield break;
+                var match=CampaignMatch.Current;
+                if(input.Seed==1013 && captureTrial)Press(resultSheet,"结算 · 劝降"+match.Enemy.Commander);
+                else if(input.Seed!=1019)Press(resultSheet,"结算 · 查看"+match.Player.Commander);
+                else Press(resultSheet,"结算并返回地图");
+                var destination=match.ReviewKey;
+                var settled=match.Result;
+                Press(resultSheet,"结算并返回地图");
+                Check(match.ReviewKey==destination && ReferenceEquals(settled,match.Result),"double result action changed settlement");
+                yield break;
             }
             if(Environment.GetCommandLineArgs().Contains("--gate3-smoke"))yield return TestFieldSelection();
             if(Environment.GetCommandLineArgs().Contains("--gate2-smoke")){

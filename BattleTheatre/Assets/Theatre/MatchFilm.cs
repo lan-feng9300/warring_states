@@ -56,14 +56,32 @@ namespace Hexi
             foreach(var b in bands.Values)b.PauseDust(true);
             hud.SetActive(false);if(orderPanel!=null)orderPanel.gameObject.SetActive(false);
             var r=sim.Report();var ink=C("26312b");var gold=C("e0b677");var paper=C("f7e6bf");
-            resultSheet=Panel("战后军报",canvas,310,85,820,CampaignMatch.Current?.Rewards==null?650:737,ink);var p=resultSheet;
+            var match=CampaignMatch.Current;
+            bool review=match?.Rewards!=null;
+            int offset=review?122:0;
+            resultSheet=Panel("战后军报",canvas,310,review?36:85,820,review?800:650,ink);var p=resultSheet;
             Panel("卷边",p,0,0,820,5,gold);Label(p,PlaceName+"战报",35,25,360,36,20,gold);
             string outcome=r.Outcome==BattleOutcome.Draw?"两军战平":r.Outcome==BattleOutcome.PlayerVictory?Friendly+"军得胜":Hostile+"军得胜";
-            Label(p,outcome,32,66,650,76,49,paper,true);Label(p,$"第 {r.DecisionTick} 秒判定　·　追捕 {r.ElapsedTicks-r.DecisionTick} 秒　·　{r.Reason}",35,147,755,42,21,paper);
+            string timing=$"第 {r.DecisionTick} 秒判定　·　追捕 {r.ElapsedTicks-r.DecisionTick} 秒　·　{r.Reason}";
+            if(review){
+                Label(p,outcome,35,57,260,52,37,paper,true);
+                Label(p,timing,296,57,501,52,19,paper);
+                var panel=Panel("战后论功",p,25,118,770,147,C("35443b"));
+                string note=match.Rewards(r);
+                int line=note.IndexOf('\n');
+                Label(panel,note.Substring(0,line),14,4,742,39,25,gold,true);
+                Label(panel,note.Substring(line+1)+(firstSpecialtyMoment==null?"":"\n"+firstSpecialtyMoment),14,45,742,99,20,paper);
+                if(match.Player.GeneralKey!="")
+                    Button(p,"结算 · 查看"+match.Player.Commander,35,272,255,46,()=>match.Settle(r,match.Player.GeneralKey),true);
+                if(match.Enemy.GeneralKey!="" && r.Armies.Single(a=>a.Side==BattleSide.Enemy).CommanderFlight==FlightFate.Captured)
+                    Button(p,"结算 · 劝降"+match.Enemy.Commander,306,272,255,46,()=>match.Settle(r,match.Enemy.GeneralKey),true);
+            }else{
+                Label(p,outcome,32,66,650,76,49,paper,true);Label(p,timing,35,147,755,42,21,paper);
+            }
             for(int i=0;i<2;i++){
                 var a=r.Armies[i];int x=35+390*i;var s=a.Squads;
-                Label(p,$"{SideName(a.Side)}军　{a.CommanderId}　{a.CommanderRating:0.0} 分",x,205,375,43,23,gold,true);
-                Label(p,$"完好 {s.Sum(v=>v.Returned):N0}　阵亡 {s.Sum(v=>v.Dead):N0}\n轻伤 {s.Sum(v=>v.LightWounded):N0}　重伤 {s.Sum(v=>v.HeavyWounded):N0}\n被俘 {s.Sum(v=>v.Captured):N0}　逃散 {s.Sum(v=>v.Escaped):N0}",x,257,370,115,20,paper);
+                Label(p,$"{SideName(a.Side)}军　{a.CommanderId}　{a.CommanderRating:0.##} 分",x,205+offset,375,43,23,gold,true);
+                Label(p,$"完好 {s.Sum(v=>v.Returned):N0}　阵亡 {s.Sum(v=>v.Dead):N0}\n轻伤 {s.Sum(v=>v.LightWounded):N0}　重伤 {s.Sum(v=>v.HeavyWounded):N0}\n被俘 {s.Sum(v=>v.Captured):N0}　逃散 {s.Sum(v=>v.Escaped):N0}",x,257+offset,370,115,20,paper);
             }
             // Keep three different moments. Prefer measured morale/formation shocks and the player's orders.
             featured=Enumerable.Range(0,film.Count)
@@ -71,21 +89,19 @@ namespace Hexi
                 .ThenByDescending(i=>film[i].Shock)
                 .GroupBy(i=>film[i].Title).Select(group=>group.First()).Take(3).ToArray();
             clip=featured.Length>0?featured[0]:0;
-            resultSelection=Label(p,"",35,390,745,70,23,gold);
-            Button(p,"上一条",35,477,130,47,()=>SelectClip(-1));
-            Button(p,"下一条",178,477,130,47,()=>SelectClip(1));
-            var play=Button(p,"查看集锦",326,477,225,47,PlayClip,true);
+            resultSelection=Label(p,"",35,390+offset,745,70,23,gold);
+            Button(p,"上一条",35,477+offset,130,47,()=>SelectClip(-1));
+            Button(p,"下一条",178,477+offset,130,47,()=>SelectClip(1));
+            var play=Button(p,"查看集锦",326,477+offset,225,47,PlayClip,true);
             play.transform.parent.GetComponent<Button>().interactable=film.Count>0;
-            switchList=Button(p,"全部纪事",565,477,217,47,()=>{showAll=!showAll;var list=ClipSet();if(list.Length>0)clip=list[0];SelectClip(0);});
+            switchList=Button(p,"全部纪事",565,477+offset,217,47,()=>{showAll=!showAll;var list=ClipSet();if(list.Length>0)clip=list[0];SelectClip(0);});
             if(commandHistory.Count>0){
                 Text history=null;
-                history=Button(p,"军令回看",35,545,487,80,()=>ShowOrderHistory(history,1));
+                history=Button(p,"军令回看",35,545+offset,487,80,()=>ShowOrderHistory(history,1));
                 ShowOrderHistory(history,0);
             }
             if(CampaignMatch.Current==null)Button(p,"返回军议",585,563,200,47,Restart);
-            else Button(p,"结算并返回地图",550,563,235,47,()=>CampaignMatch.Current.Result=r);
-            if(CampaignMatch.Current?.Rewards!=null)
-                Label(p,CampaignMatch.Current.Rewards(r)+(firstSpecialtyMoment==null?"":"\n"+firstSpecialtyMoment),35,628,754,103,21,gold);
+            else Button(p,"结算并返回地图",550,563+offset,235,47,()=>match.Settle(r));
             SelectClip(0);
         }
         void Restart()=>UnityEngine.SceneManagement.SceneManager.LoadScene(0);

@@ -202,7 +202,7 @@ public sealed partial class CampaignBoard : MonoBehaviour
         i=0;foreach(var key in cfg.Officers.Keys){
             string person=key,job=post;Btn("appoint"+key,Candidate(key),478+i++*178,385,165,47,()=>{
                 Act(w=>w.Appoint(player,job,person),"任命已生效，税收与动员额度已更新。","该人已有实职或无法就任。");
-            },false,key!="Premier" || (world.YouthHired && post=="Premier"));
+            },false,world.CanAppoint(player,post,key));
         }
         Btn("vacate","卸任",478,449,128,43,()=>{string job=post;Act(w=>w.Vacate(player,job),"已卸任。","该岗位已空缺。");});
         Quarter(Forecast(),614,445);

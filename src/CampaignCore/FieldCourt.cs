@@ -21,6 +21,14 @@ namespace WarringStates.CampaignCore
         }
     }
 
+    public sealed class CareerMoment
+    {
+        public string Kind { get; set; } = "";
+        public string Nation { get; set; } = "";
+        public string Detail { get; set; } = "";
+        public int Turn { get; set; }
+    }
+
     public sealed class General
     {
         public string Key { get; internal set; } = "";
@@ -34,6 +42,14 @@ namespace WarringStates.CampaignCore
         public decimal Potential { get; internal set; }
         public int Battles { get; internal set; }
         public string LastBattle { get; internal set; } = "";
+        public List<CareerMoment> Milestones { get; } = new List<CareerMoment>();
+        public static int Stars(decimal skill) => skill<20?1:skill<40?2:skill<52?3:skill<65?4:skill<80?5:skill<92?6:7;
+
+        internal void Remember(string kind,int turn,string detail,bool once=false)
+        {
+            if(once && Milestones.Any(m=>m.Kind==kind && m.Nation==Nation))return;
+            Milestones.Add(new CareerMoment{Kind=kind,Nation=Nation,Turn=turn,Detail=detail});
+        }
     }
 
     public sealed class CommanderDeeds
@@ -111,6 +127,7 @@ namespace WarringStates.CampaignCore
         {
             if(!generals.TryGetValue(key,out var g) || g.HeldBy!=PlayerNation)return false;
             g.HeldBy="";
+            g.Remember("release",Turn,"礼遇放归");
             Events.Add($"礼遇放归　{g.Name}");
             return true;
         }
@@ -128,16 +145,26 @@ namespace WarringStates.CampaignCore
             Book(nation,(ransom?"赎回 / ":"招降 / ")+g.Name,-price);
             if(ransom)Book(Nations[g.HeldBy],"赎金 / "+g.Name,price);
             g.HeldBy="";g.Nation=PlayerNation;
+            g.Remember(ransom?"ransom":"join",Turn,ransom?"赎回归队":"归附"+NationsName(PlayerNation));
             if(commission)AppointGeneral(army.Id,g.Key);
             return true;
         }
 
+        private string NationsName(string nation) => config.Nations.First(n=>n.Id==nation).Name;
+        public (decimal rating,decimal specialty) GrowthParts(General g,CommanderDeeds deeds)
+        {
+            if(deeds.Impact<=0)return (0,0);
+            var rules=config.FieldCourt;
+            decimal room=g.Potential-g.Skill;
+            decimal raw=deeds.Rating*rules.RatingGrowth;
+            decimal total=Math.Min(room,decimal.Round(raw+(deeds.SpecialtyHighlights>0?rules.SpecialtyGrowth:0),2));
+            decimal rating=Math.Min(total,decimal.Round(raw,2));
+            return (rating,total-rating);
+        }
         public decimal FieldGrowth(General g,CommanderDeeds deeds)
         {
-            if(deeds.Impact<=0)return 0;
-            var rules=config.FieldCourt;
-            decimal gain=deeds.Rating*rules.RatingGrowth+(deeds.SpecialtyHighlights>0?rules.SpecialtyGrowth:0);
-            return Math.Min(g.Potential-g.Skill,decimal.Round(gain,2));
+            var parts=GrowthParts(g,deeds);
+            return parts.rating+parts.specialty;
         }
 
         private void PostDeeds(Army army,Army other,CommanderDeeds? deeds,string site)
@@ -146,8 +173,13 @@ namespace WarringStates.CampaignCore
             if(g==null || deeds==null)return;
             decimal gain=FieldGrowth(g,deeds);
             g.Skill+=gain;g.Battles++;
-            g.LastBattle=$"{site} · 评分 {deeds.Rating:0.0}，{Doctrine(g.Specialty)} {deeds.SpecialtyHighlights} 次，统军 +{gain:0.##}";
+            g.LastBattle=$"{site} · 评分 {deeds.Rating:0.##}，{Doctrine(g.Specialty)} {deeds.SpecialtyHighlights} 次，统军 +{gain:0.##}";
+            if(g.Battles==1 || g.Milestones.Any(m=>m.Kind=="join" && m.Nation==g.Nation))
+                g.Remember("debut",Turn,site+" · 首次为"+NationsName(army.Nation)+"领兵",true);
+            if(deeds.SpecialtyHighlights>0)
+                g.Remember("highlight",Turn,$"{site} · 所部{Doctrine(g.Specialty)} {deeds.SpecialtyHighlights} 次",true);
             if(deeds.Captured){
+                g.Remember("capture",Turn,site+" · 被"+NationsName(other.Nation)+"军俘获");
                 g.HeldBy=other.Nation;
                 army.CommanderKey=army.Commander="";
                 g.LastBattle+="，被俘";

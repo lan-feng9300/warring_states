@@ -83,14 +83,19 @@ namespace WarringStates.CampaignCore
             n.Silver += silver; n.Grain += grain; n.Stability = end;
         }
 
-        public bool Appoint(string nation, string post, string person)
+        public bool CanAppoint(string nation, string post, string person)
         {
             var n = Nations[nation];
             if (generals.TryGetValue(nation+"/"+person,out var general) && (general.Nation!=nation || general.HeldBy!="" || Armies.Values.Any(a=>a.CommanderKey==general.Key)))return false;
             if (person=="Premier" && (!YouthHired || post!="Premier")) return false;
             if (nation != PlayerNation || !config.Officers.ContainsKey(post) || !config.Officers.ContainsKey(person) ||
                 n.Posts.Any(x => x.Key != post && x.Value == person)) return false;
-            n.Posts[post] = person;
+            return true;
+        }
+        public bool Appoint(string nation,string post,string person)
+        {
+            if(!CanAppoint(nation,post,person))return false;
+            Nations[nation].Posts[post] = person;
             return true;
         }
 

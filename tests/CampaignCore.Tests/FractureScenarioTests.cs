@@ -13,6 +13,37 @@ public class FractureScenarioTests
     }
 
     [Test]
+    public void StarsUseUnroundedSkillAndPotentialAndGrowthMatchesThePosting(){
+        Assert.That(new[]{19.99m,20,39.99m,40,51.99m,52,64.99m,65,79.99m,80,91.99m,92,100}
+            .Select(General.Stars),Is.EqualTo(new[]{1,2,2,3,3,4,4,5,5,6,6,7,7}));
+        var w=new Campaign(Config(),1011);
+        var g=w.FindGeneral("Han/Commander")!;
+        var deeds=new CommanderDeeds{Rating=9.14m,Impact=10,SpecialtyHighlights=11};
+        Assert.That(w.GrowthParts(g,deeds),Is.EqualTo((0.73m,0.5m)));
+        deeds.SpecialtyHighlights=0;
+        Assert.That(w.GrowthParts(g,deeds),Is.EqualTo((0.73m,0m)));
+        deeds.Impact=0;
+        Assert.That(w.GrowthParts(g,deeds),Is.EqualTo((0m,0m)));
+    }
+
+    [Test]
+    public void LegacyFieldResultWithoutDeedsDoesNotInventCareerMilestones(){
+        var w=new Campaign(Config(),1011);
+        w.Dispatch("Han1","新郑");
+        int resolved=0;
+        for(int i=0;i<3 && resolved==0;i++)w.AdvanceTurn((a,b,kind)=>{
+            resolved++;
+            return JsonConvert.DeserializeObject<CampaignFieldResult>(JsonConvert.SerializeObject(new{
+                WinnerId=a.Id,Attacker=new{Initial=a.Soldiers,Returned=a.Soldiers},Defender=new{Initial=b.Soldiers,Returned=b.Soldiers}
+            }))!;
+        });
+        Assert.That(resolved,Is.EqualTo(1));
+        var g=w.FindGeneral("Han/Commander")!;
+        Assert.That((g.Milestones.Count,g.Battles,g.Skill),Is.EqualTo((0,0,70m)));
+        w.Audit();
+    }
+
+    [Test]
     public void CommandAssignmentReleasesOfficeAndLocksOfficersInTransit(){
         var w=new Campaign(Config(),1013);
         var g=w.FindGeneral("Han/Military")!;

@@ -71,9 +71,21 @@ public sealed partial class CampaignBoard
             if(completedFields==observed)continue;
             observed=completedFields;
             world.Audit();
+            if(observed==1 || observed==2){
+                var person=VisibleTalents().SingleOrDefault(t=>t.Id==talentId);
+                var expected=observed==1 && Environment.GetCommandLineArgs().Contains("--gate4-capture")?
+                    world.FindGeneral("Zheng/Commander"):world.GeneralFor(unit);
+                Require(tab==3 && person?.General==expected && expected.Battles==1,"战报直达或战次重复");
+            }
+            if(observed==2){
+                Require(buttons.ContainsKey("staffAppoint") && !buttons["staffAppoint"].interactable,"在任领军仍可任军政");
+                yield return new WaitForEndOfFrame();CaptureCourt("领军任职");
+            }
             var captive=world.Generals.FirstOrDefault(g=>g.HeldBy==player);
             if(captive!=null && world.Nations[player].Silver>=world.OfferPrice(captive,true) && world.Willingness(captive,true,false)>=world.RequiredWillingness){
-                yield return Inspect(captive);
+                yield return Click("promiseGeneral");
+                Require(promiseCommand,"许职预览未打开");yield return new WaitForEndOfFrame();CaptureCourt("许职预览");
+                yield return Click("promiseGeneral");
                 yield return new WaitForEndOfFrame();
                 CaptureCourt("招降");
                 var silver=world.Nations[player].Silver;var price=world.OfferPrice(captive,true);
@@ -100,6 +112,13 @@ public sealed partial class CampaignBoard
         yield return Inspect(alternate);
         yield return new WaitForEndOfFrame();
         CaptureCourt("三战名册");
+        Require(buttons["staffAppoint"].interactable,"卸任后无法就任军政");
+        yield return Click("staffAppoint");Require(world.OfficeHolder(player,"Military")=="Military","卸任后任命失败");
+        var biography=recruited??original;
+        yield return Inspect(biography);yield return Click("career");yield return new WaitForEndOfFrame();
+        if(recruited!=null)Require(biography.Milestones.Any(m=>m.Kind=="capture") && biography.Milestones.Any(m=>m.Kind=="join") &&
+            biography.Milestones.Any(m=>m.Nation==player && m.Kind=="debut"),"降将生涯不完整");
+        CaptureCourt("人物生涯");
         Debug.Log($"GATE4_COMPLETE {completedFields} 战　{original.Name} {original.Skill}　{alternate.Name} {alternate.Skill}");
         Application.Quit(0);
     }
