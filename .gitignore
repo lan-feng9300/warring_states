@@ -37,3 +37,6 @@ Thumbs.db
 !/tools/CampaignCore.Cli/CampaignCore.Cli.csproj
 /UnityClient/Assets/Resources/campaign_v01.json
 /UnityClient/Assets/Resources/campaign_v01.json.meta
+
+# Generated UI acceptance screenshots
+/docs/reports/ui/
