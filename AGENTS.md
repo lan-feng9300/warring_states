@@ -6,3 +6,5 @@
 - tests/BattleCore.Tests 使用 NUnit，tools/BattleCore.Cli 提供无头入口。两者引用 BattleCore 并用 Newtonsoft.Json 读取配置，须能通过 dotnet test 与 dotnet run 执行。
 - Unity 6 灰盒层必须以纯代码动态生成相机、UGUI 和几何编队表现。禁止要求在 Inspector 手动拖拽 Prefab 或组件引用。暂停、慢动作与倍速只改变 tick 调度。
 - 依 PLAN.md 的阶段门推进；阶段 1 只用简版固定战果过账，不提前实现 Unity UI 或战斗高光。
+
+- 自动测试默认使用无窗口入口或已验证不会抢占前台的后台方式。需要前台窗口进行实机交互时，先征得用户同意。

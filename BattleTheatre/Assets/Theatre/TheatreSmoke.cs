@@ -67,11 +67,39 @@ namespace Hexi
             events.GetComponent<StandaloneInputModule>().inputOverride=smokeMouse;
             Press(briefPanel.transform,"点兵布阵   →");yield return null;
             Press(deploymentPanel,"鸣鼓开战");
+            if(Environment.GetCommandLineArgs().Contains("--gate1-smoke")){
+                yield return new WaitForEndOfFrame();
+                Press(hud.transform,"打开军令");yield return new WaitForEndOfFrame();
+                Press(orderPanel,"全军强攻");
+            }
+            TogglePause();
+            var pausedTick=sim.Tick;
+            yield return new WaitForSecondsRealtime(1.15f);
+            Check(sim.Tick==pausedTick,"paused scheduler advanced");
+            TogglePause();
+            foreach(float rate in new[]{.5f,1f,2f}){
+                speed=rate;
+                int next=sim.Tick+1;
+                while(sim.Tick<next)yield return null;
+                var reference=new FieldBattleSimulation(rules,input);
+                while(reference.Tick<sim.Tick)reference.Advance(OrdersAt(reference.Tick+1));
+                Check(reference.RandomState==sim.RandomState && reference.Squads.Zip(sim.Squads,(a,b)=>
+                    a.Soldiers==b.Soldiers && a.X==b.X && a.Y==b.Y && a.Morale==b.Morale && a.Energy==b.Energy && a.Formation==b.Formation).All(v=>v),
+                    "speed diverged "+rate);
+            }
+            Debug.Log("GATE1_CLOCK paused/0.5/1/2 passed");
+            var dir=Environment.GetEnvironmentVariable("CAMPAIGN_SCREENSHOTS");
+            bool savedField=false;
             while(!sim.Complete){
+                if(!savedField && sim.Tick>=24 && !string.IsNullOrEmpty(dir)){
+                    yield return new WaitForEndOfFrame();
+                    var frame=ScreenCapture.CaptureScreenshotAsTexture();
+                    System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir,"field-contact.png"),frame.EncodeToPNG());
+                    Destroy(frame);savedField=true;
+                }
                 for(int i=0;i<8 && !sim.Complete;i++){Advance();StepVisuals(1,1);}
                 yield return null;
             }
-            var dir=Environment.GetEnvironmentVariable("CAMPAIGN_SCREENSHOTS");
             if(!string.IsNullOrEmpty(dir)){
                 yield return new WaitForEndOfFrame();
                 var shot=ScreenCapture.CaptureScreenshotAsTexture();

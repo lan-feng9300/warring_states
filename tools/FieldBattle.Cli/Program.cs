@@ -7,6 +7,8 @@ using WarringStates.BattleCore;
 using WarringStates.BattleCore.FieldBattle;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+if (args.Length == 2 && args[0] == "--replay-field") return GateOne.Replay(args[1]);
+if (args.FirstOrDefault() == "--gate1") return GateOne.Run(args);
 if (args.FirstOrDefault() == "--campaign-preview")
     return CampaignFieldPreview.Run(args);
 if (args.Length > 1 || (args.Length == 1 && !uint.TryParse(args[0], out _)))

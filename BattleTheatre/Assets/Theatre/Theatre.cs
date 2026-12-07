@@ -67,7 +67,7 @@ namespace Hexi
             rules=JsonConvert.DeserializeObject<FieldRules>(Resources.Load<TextAsset>("balance_battle_v01").text);
             rules.Units[(int)UnitType.Archer].Range=(decimal)data["ArcherRange"];
             input=new BattleInputSnapshot{BattleId="河西秋原",RulesVersion=rules.Version,Seed=(uint)data["Seed"],
-                Player=Army(true),Enemy=Army(false),Woodland=data["Woodland"].ToObject<CoverPatch[]>()};
+                Player=CampaignMatch.Army(data,true),Enemy=CampaignMatch.Army(data,false),Woodland=data["Woodland"].ToObject<CoverPatch[]>()};
             if(CampaignMatch.Current!=null){
                 var match=CampaignMatch.Current;
                 match.Player.Muster(input.Player);match.Enemy.Muster(input.Enemy);
@@ -84,22 +84,22 @@ namespace Hexi
                 if(s.Id==input.Player.BatteryCrewId||s.Id==input.Enemy.BatteryCrewId)bands[s.Id].EquipBattery(engine);
             }
             CreateUI();Brief();FrameCamera(0);
-            if(CampaignMatch.Current!=null && args.Any(arg=>arg=="--capture-campaign" || arg=="--capture-construction" || arg=="--capture-minor" || arg=="--capture-realms"))StartCoroutine(CaptureCampaignMatch());
+            if(CampaignMatch.Current!=null && args.Any(arg=>arg=="--gate1-smoke" || arg=="--capture-campaign" || arg=="--capture-construction" || arg=="--capture-minor" || arg=="--capture-realms"))StartCoroutine(CaptureCampaignMatch());
             if(captureDir!=null)StartCoroutine(ambushTrial?CaptureAmbushFilm():CaptureRun());
         }
-        ArmyInput Army(bool han){
-            var rows=(JArray)data[han?"Han":"Wei"];var prefix=han?"H":"W";
-            return new ArmyInput{
-                Stock=data[han?"HanStock":"WeiStock"].ToObject<MusterStock>(),
-                BatteryCrewId=(string)data[han?"HanBattery":"WeiBattery"],Shape=han?ArmyFormation.None:ArmyFormation.Arrowhead,
-                CommanderId=han?"韩昭":"魏将",Stance=han?Stance.Steady:Stance.Assault,
-                Controller=han?(AiTemplate?)null:AiTemplate.CentralBreakthrough,
-                Squads=rows.Select((r,i)=>new SquadFixture{Id=prefix+i,Unit=(UnitType)Enum.Parse(typeof(UnitType),(string)r[0]),
-                    Column=(int)r[1],Row=(int)r[2],Soldiers=(int)r[3],Morale=78,Energy=90,Training=75,Formation=85,
-                    Role=prefix+i==(string)data["HiddenId"]?SquadRole.Reserve:SquadRole.Frontline}).ToArray()};
+        StreamWriter diagnostic;
+        void OnDestroy(){diagnostic?.Dispose();}
+        void StartDiagnostics(){
+            var dir=Environment.GetEnvironmentVariable("FIELD_TRACE_DIR");
+            if(string.IsNullOrWhiteSpace(dir))return;
+            Directory.CreateDirectory(dir);
+            diagnostic=new StreamWriter(Path.Combine(dir,"battle-"+Guid.NewGuid().ToString("N")+".jsonl"));
+            diagnostic.WriteLine(JsonConvert.SerializeObject(new {input,rules}));
+            sim.Trace=entry=>diagnostic.WriteLine(JsonConvert.SerializeObject(entry));
         }
         void Begin(){
             if(started||!LockDeployment())return;
+            StartDiagnostics();
             started=true;slice=0;briefPanel.SetActive(false);hud.SetActive(true);Advance();UpdateHud();
         }
         BattleCommand pending;
@@ -120,6 +120,23 @@ namespace Hexi
             if(sim.Complete)return;
             if(!replaying && pending!=null)orders.Add(pending);
             var result=sim.Advance(replaying?OrdersAt(sim.Tick+1):pending==null?Array.Empty<BattleCommand>():new[]{pending});
+            if(diagnostic!=null && !replaying){
+                diagnostic.WriteLine(JsonConvert.SerializeObject(result));
+                if(sim.Complete){
+                    var report=sim.Report();
+                    diagnostic.WriteLine(JsonConvert.SerializeObject(new {report,orders}));
+                    var path=((FileStream)diagnostic.BaseStream).Name;
+                    File.WriteAllLines(Path.ChangeExtension(path,"txt"),new[]{
+                        PlaceName+"　"+report.Outcome+"　"+report.Reason,
+                        $"判定 {report.DecisionTick} 秒　结束 {report.ElapsedTicks} 秒　种子 {report.Seed}"
+                    }.Concat(sim.Squads.Select(s=>
+                        $"{s.Id}　最后造成减员　{(s.LastEffectiveAttack == 0 ? "全场无有效减员" : s.LastEffectiveAttack + " 秒")}"))
+                    .Concat(orders.Select(c=>$"第 {c.Tick} 秒下令　{c.Type}　{c.Stance}　{c.SquadId}　{c.TargetSquadId}"))
+                    .Concat(report.Armies.SelectMany(a=>a.Squads.Select(s=>
+                        $"{a.CommanderId} / {s.Id}　初始 {s.Initial}　归队 {s.Returned}　阵亡 {s.Dead}　轻/重伤 {s.LightWounded}/{s.HeavyWounded}　被俘 {s.Captured}　逃散 {s.Escaped}"))));
+                    sim.Trace=null;diagnostic.Dispose();diagnostic=null;
+                }
+            }
             if(pending!=null){
                 var feedback=result.Events.FirstOrDefault(e=>e.ContributingCommandIds.Contains(pending.Id));
                 if(feedback?.Type=="Accepted"){

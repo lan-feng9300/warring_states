@@ -34,8 +34,14 @@ public static class SliceBuild
         PlayerSettings.fullScreenMode=FullScreenMode.Windowed;
     }
     public static void Build(){
+        BuildTo("../artifacts/player/战国-强国之路-行军令-0.11.3.app");
+    }
+    public static void BuildGateOne(){
+        BuildTo("../artifacts/player/战国-强国之路-Gate1.app");
+    }
+    static void BuildTo(string path){
         Prepare();
-        var report=BuildPipeline.BuildPlayer(new[]{Stage,Field},"../artifacts/player/战国-强国之路-行军令-0.11.3.app",BuildTarget.StandaloneOSX,BuildOptions.Development);
+        var report=BuildPipeline.BuildPlayer(new[]{Stage,Field},path,BuildTarget.StandaloneOSX,BuildOptions.Development);
         if(report.summary.result!=BuildResult.Succeeded)throw new System.Exception(report.summary.result.ToString());
     }
 }

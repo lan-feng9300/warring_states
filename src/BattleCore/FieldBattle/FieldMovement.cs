@@ -16,6 +16,7 @@ namespace WarringStates.BattleCore.FieldBattle
                 s.ForestSortie=false;
                 s.DirectedCharge = false;
                 s.Moved = false;
+                s.BlockedBy=null;
                 s.Target = null;
                 if (s.Flight != FlightFate.None || s.Soldiers == 0) continue;
                 var a = Army(s.Side);
@@ -50,7 +51,7 @@ namespace WarringStates.BattleCore.FieldBattle
                 s.Flanking = s.Unit == UnitType.Cavalry && a.Stance == Stance.Flank && !s.Holding && !s.FallingBack;
                 if (local == CommandType.Charge && s.OrderedZone.HasValue)
                     enemies = enemies.Where(f => Lane(f.X) == (int)s.OrderedZone.Value);
-                s.Target = (local == CommandType.Charge ? marked : null) ?? enemies.OrderBy(f => Distance(s, f)).FirstOrDefault();
+                s.Target = (local == CommandType.Charge ? marked : null) ?? enemies.OrderBy(f => Reach(s,f)).ThenBy(f=>Distance(s,f)).FirstOrDefault();
                 if (s.Target != previous) s.RunUp = 0;
                 if (commandBattle && a.Battery==s) continue;
                 if (s.CoverObjective != null)
@@ -59,7 +60,7 @@ namespace WarringStates.BattleCore.FieldBattle
                     next[i] = Towards(s,(patch.Left+patch.Right)/2,(patch.Near+patch.Far)/2,speed);
                     s.Target = null;
                 }
-                else if (s.Concealed && local == CommandType.Charge && s.Target != null)
+                else if (s.Concealed && !s.Holding && !s.FallingBack && !s.AwaitingArrival && s.Target != null)
                     next[i] = Towards(s,s.Target.X,s.Target.Y,speed);
                 else if (s.FallingBack)
                     next[i] = Towards(s, s.X, Home(s), speed);
@@ -77,6 +78,9 @@ namespace WarringStates.BattleCore.FieldBattle
                     next[i] = Approach(s, s.Target, speed);
                 else if (local == CommandType.Charge && s.OrderedZone.HasValue)
                     next[i] = Towards(s, GateX((int)s.OrderedZone.Value), rules.Deployment.Depth / 2, speed);
+                // Advance along the current file under an offensive stance without reading hidden positions.
+                else if (s.Target==null && !s.Holding && !s.FallingBack && local!=CommandType.Charge)
+                    next[i]=Towards(s,s.X,Home(s)==0?rules.Deployment.Depth:0,speed);
             }
             // Contact pressure can displace a stationary rank; only a voluntary step breaks its brace.
             for(int i=0;i<squads.Length;i++)squads[i].IntendedMove=next[i].x!=squads[i].X || next[i].y!=squads[i].Y;
@@ -89,12 +93,29 @@ namespace WarringStates.BattleCore.FieldBattle
                 s.X = next[i].x;
                 s.Y = next[i].y;
                 if ((s.Routed || Army(s.Side).Stance == Stance.Withdraw) && s.Y == Home(s) && s.Soldiers > 0)
+                {
+                    if(s.Flight==FlightFate.None)Log("Escape",s,null,s.Routed?"溃兵抵达后界":"撤退抵达后界");
                     s.Flight = FlightFate.Escaped;
+                }
                 if (s.Unit == UnitType.Cavalry && travel >= rules.Combat.RunSpeed && !s.FallingBack && !s.Holding)
                     s.RunUp++;
                 else if (s.Target == null || !s.Moved || s.FallingBack || s.Holding) s.RunUp = 0;
             }
             foreach (var s in squads) RefreshCover(s);
+            // Visibility and range can change for both sides in the same movement phase.
+            foreach(var s in squads.Where(s=>s.Active && !s.Concealed && Army(s.Side).Stance!=Stance.Withdraw)){
+                bool invalid=s.Target==null || !s.Target.Active || s.Target.Concealed;
+                if(!invalid && InRange(s,s.Target!))continue;
+                bool ordered=Tick>=s.LocalFrom && Tick<s.LocalUntil && s.Local==CommandType.Charge;
+                if(!invalid && ordered && s.OrderedTarget!=null)continue;
+                var nearby=Enemy(s.Side).Squads.Where(f=>f.Active && !f.Concealed && InRange(s,f) &&
+                    (!ordered || !s.OrderedZone.HasValue || Lane(f.X)==(int)s.OrderedZone.Value))
+                    .OrderBy(f=>Reach(s,f)).ThenBy(f=>Distance(s,f)).FirstOrDefault();
+                if(invalid || nearby!=null){
+                    if(s.Target!=nearby)s.RunUp=0;
+                    s.Target=nearby;
+                }
+            }
             // A front rank in physical contact can intercept a charge aimed at the rear.
             foreach (var s in squads.Where(s=>s.DirectedCharge && s.Target!=null && !Melee(s,s.Target))){
                 var screen=Enemy(s.Side).Squads.Where(f=>f.Active && !f.Concealed && Reach(s,f)==0)
@@ -135,13 +156,22 @@ namespace WarringStates.BattleCore.FieldBattle
                     return Towards(s,lane,s.Y,speed);
                 }
             }
+            if(commandBattle && s.Bypass!=null){
+                var ally=s.Bypass;
+                int forward=Math.Sign(foe.Y-s.Y);
+                if(!ally.Active || InRange(s,foe) || forward==0 || (s.Y-ally.Y)*forward>=2*rules.Tactics.HalfDepth)
+                    s.Bypass=null;
+                else if(Math.Abs(s.X-ally.X)<2*rules.Tactics.HalfWidth && s.X!=s.BypassX)
+                    return Towards(s,s.BypassX,s.Y,speed);
+                else return Towards(s,s.X,foe.Y,speed);
+            }
             if (s.Flanking)
             {
                 if (s.FlankTarget != foe)
                 {
                     s.FlankTarget = foe;
                     decimal offset = rules.Deployment.FlankOffset * (s.X <= Width / 2 ? -1 : 1);
-                    s.FlankX = Math.Max(0, Math.Min(Width, foe.X + offset));
+                    s.FlankX = Math.Max(commandBattle ? rules.Tactics.HalfWidth : 0, Math.Min(Width - (commandBattle ? rules.Tactics.HalfWidth : 0), foe.X + offset));
                     s.PastFlank = false;
                     s.OnFlankLane = false;
                 }
@@ -152,7 +182,7 @@ namespace WarringStates.BattleCore.FieldBattle
                 if (!s.PastFlank) return Towards(s, s.FlankX, behind, speed);
             }
             else s.FlankTarget = null;
-            if (Distance(s, foe) <= range) return (s.X, s.Y);
+            if (InRange(s, foe)) return (s.X, s.Y);
             // Both sides sample the same positions. Leave half a melee reach for an oncoming opponent.
             return Towards(s, foe.X, foe.Y, Math.Min(speed, Distance(s, foe) - range / 2));
         }

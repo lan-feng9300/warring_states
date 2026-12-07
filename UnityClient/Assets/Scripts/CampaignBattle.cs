@@ -65,6 +65,11 @@ public sealed partial class CampaignBoard
                 tab=0;selected=contact.Site;panelOpen=true;insideCapital=false;
             }
             CommitTurns(RunTurns,lastResult);
+            if(reports.Count > 0 && Environment.GetCommandLineArgs().Contains("--gate1-smoke")){
+                world.Audit();
+                Debug.Log("GATE1_RETURN "+lastResult);
+                if(!Environment.GetCommandLineArgs().Contains("--capture-campaign"))Application.Quit();
+            }
         }finally{resolvingField=false;}
     }
     CampaignForce ToField(Army a)=>new CampaignForce{Nation=names[a.Nation],Commander=a.Commander==""?names[a.Nation]+"军主将":a.Commander,

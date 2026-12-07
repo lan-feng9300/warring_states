@@ -8,7 +8,9 @@ namespace WarringStates.BattleCore.FieldBattle
         private void Dispatch(BattleCommand c)
         {
             var error = Apply(c);
-            Log(error == null ? "Accepted" : "Rejected", null, null, error ?? c.Type.ToString(), c.Id);
+            Trace?.Invoke(new {Tick,kind="order",command=CopyCommand(c),accepted=error==null,error});
+            Log(error == null ? "Accepted" : "Rejected", squads.FirstOrDefault(s=>s.Id==c.SquadId),
+                squads.FirstOrDefault(s=>s.Id==c.TargetSquadId), error ?? c.Type.ToString(), c.Id);
         }
 
         private string? Apply(BattleCommand c)

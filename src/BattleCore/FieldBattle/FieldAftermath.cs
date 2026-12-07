@@ -40,6 +40,7 @@ namespace WarringStates.BattleCore.FieldBattle
                 if (!gates[gate] && f.Y == exitY && f.X == GateX(gate))
                 {
                     f.Flight = FlightFate.Escaped;
+                    Log("Escape",f,null,"从未封锁出口脱离追捕");
                     continue;
                 }
                 bool contact = winners.Any(s => Distance(s, f) <= rules.End.ContactRadius);
@@ -61,12 +62,16 @@ namespace WarringStates.BattleCore.FieldBattle
             {
                 bool contact = winners.Any(s => Distance(s, f) <= rules.End.ContactRadius);
                 bool enclosed = Gates(winners, Home(f)).All(g => g);
-                if (contact && random.NextFraction() < rules.End.ContactCapture) f.Flight = FlightFate.Captured;
+                if (contact && random.NextFraction() < rules.End.ContactCapture){
+                    f.Flight = FlightFate.Captured;
+                    Log("Capture",null,f,"追捕结束时近距控制");
+                }
                 else
                 {
                     // Only unresolved, trapped survivors enter the terminal death pool.
                     if (contact && enclosed) f.TrappedDead = (int)decimal.Floor(f.Soldiers * rules.End.TrappedDeath);
                     f.Flight = FlightFate.Escaped;
+                    Log("Escape",f,null,"追捕结束未被控制");
                 }
             }
         }
@@ -89,6 +94,8 @@ namespace WarringStates.BattleCore.FieldBattle
             decimal rating = p.Base + p.OrganizedWeight * organized + p.ImpactWeight * Math.Min(1, a.Impact / p.ImpactScale) +
                 p.OutcomeWeight * (draw ? 0 : won ? 1 : -1);
             return new ArmyReport { Side = a.Side, CommanderId = a.Commander, OrganizedFraction = organized,
+                CommanderGuardId=a.CommanderGuard?.Id,
+                CommanderFlight=a.CommanderGuard!=null && a.CommanderGuard.Soldiers>0 ? a.CommanderGuard.Flight : (FlightFate?)null,
                 HighlightImpact = a.Impact, CommanderRating = decimal.Round(Math.Max(0, Math.Min(10, rating)), 2),
                 HighlightCounts = (int[])a.Counts.Clone(), Squads = a.Squads.Select(s => Ledger(s, won)).ToArray() };
         }

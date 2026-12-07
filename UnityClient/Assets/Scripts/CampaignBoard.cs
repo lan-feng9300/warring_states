@@ -45,6 +45,12 @@ public sealed partial class CampaignBoard : MonoBehaviour
         world=new Campaign(cfg,1011,player);
 
         Draw();
+        if(Environment.GetCommandLineArgs().Contains("--gate1-xinzheng")){
+            choosingCountry=false;army="Han1";selected="新郑";tab=0;
+            Act(c=>c.Dispatch("Han1","新郑"),"韩一军出征新郑","无法出征");
+            Advance(3);
+            return;
+        }
         bool realms=Environment.GetCommandLineArgs().Contains("--capture-realms");
         bool minor=Environment.GetCommandLineArgs().Contains("--capture-minor");
         bool construction=Environment.GetCommandLineArgs().Contains("--capture-construction");

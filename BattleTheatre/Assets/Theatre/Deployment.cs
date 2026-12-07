@@ -189,6 +189,7 @@ namespace Hexi
             var force=draft.Where(s=>s.Soldiers>0).ToArray();
             foreach(var s in force)s.Role=IsReserveCell(s)?SquadRole.Reserve:SquadRole.Frontline;
             input.Player.Squads=force;input.Player.Shape=chosenShape;
+            if(!force.Any(s=>s.Id==input.Player.CommanderGuardId))input.Player.CommanderGuardId=null;
             if(!force.Any(s=>s.Id==input.Player.BatteryCrewId))input.Player.BatteryCrewId=null;
             input.CommandBattle=true;sim=new FieldBattleSimulation(rules,input);
             foreach(var id in bands.Keys.Where(id=>sim.Squads.All(s=>s.Id!=id)).ToArray()){bands[id].Root.SetActive(false);bands.Remove(id);}

@@ -16,6 +16,8 @@ namespace WarringStates.BattleCore.FieldBattle
         private readonly List<BattleCommand> liveCommands = new List<BattleCommand>();
         private readonly List<BattleEvent> highlights = new List<BattleEvent>();
         private readonly List<BattleEvent> events = new List<BattleEvent>();
+        private readonly BattleSide? defender;
+        private readonly int defenseTarget;
         private int decisionTick;
         private BattleOutcome? outcome;
         private string reason = "";
@@ -31,6 +33,10 @@ namespace WarringStates.BattleCore.FieldBattle
             rules.Validate();
             if (input.RulesVersion != rules.Version || string.IsNullOrWhiteSpace(input.BattleId))
                 throw new ArgumentException("Invalid battle ID or incompatible balance version.");
+            defender=input.Defender;
+            defenseTarget=input.DefenseTargetTicks;
+            if(defender.HasValue && (!Enum.IsDefined(typeof(BattleSide),defender.Value) || defenseTarget<1 || defenseTarget>rules.End.Timeout))
+                throw new ArgumentException("Invalid defense objective.");
             commandBattle=input.CommandBattle;
             if(commandBattle){
                 rules.Tactics.Validate(rules.Deployment);
@@ -105,10 +111,13 @@ namespace WarringStates.BattleCore.FieldBattle
             {
                 if (Tick % rules.Ai.Interval == 0)
                     foreach (var army in armies) Decide(army);
+                TraceState("接令后");
                 MoveFormations();
+                TraceState("移动与增援后");
                 ResolveCombat();
                 DetermineOutcome();
             }
+            TraceState("结算后");
             return new BattleTickResult { Tick = Tick, Outcome = outcome, IsComplete = Complete, Events = events.Select(CopyEvent).ToArray() };
         }
 
@@ -152,16 +161,17 @@ namespace WarringStates.BattleCore.FieldBattle
                     s.Routed = true;
                     var enemy = Enemy(s.Side);
                     enemy.Authority = Math.Min(rules.Command.AuthorityMax, enemy.Authority + rules.Command.RoutGain);
-                    Log("Rout", s, null, "兵力耗尽或士气溃败");
+                    Log("Rout", s, null, s.Soldiers==0 ? "兵力耗尽" : "士气低于溃败线");
                 }
                 army.CollapseTicks = army.Organized <= army.Initial * rules.End.CollapseFraction ? army.CollapseTicks + 1 : 0;
             }
-            bool Lost(FieldArmy a) => a.CollapseTicks >= rules.End.CollapseHold || a.Squads.All(s => s.Flight == FlightFate.Escaped || s.Soldiers == 0);
+            bool Lost(FieldArmy a) => a.Stance==Stance.Withdraw || a.CollapseTicks >= rules.End.CollapseHold || a.Squads.All(s => s.Flight == FlightFate.Escaped || s.Soldiers == 0);
             bool left = Lost(armies[0]), right = Lost(armies[1]);
-            if (!left && !right && Tick < rules.End.Timeout) return;
-            outcome = left == right ? BattleOutcome.Draw : left ? BattleOutcome.EnemyVictory : BattleOutcome.PlayerVictory;
+            bool held=!left && !right && defender.HasValue && Tick>=defenseTarget;
+            if (!left && !right && !held && Tick < rules.End.Timeout) return;
+            outcome = held ? (defender==BattleSide.Player ? BattleOutcome.PlayerVictory : BattleOutcome.EnemyVictory) : left == right ? BattleOutcome.Draw : left ? BattleOutcome.EnemyVictory : BattleOutcome.PlayerVictory;
             decisionTick = Tick;
-            reason = left && right ? "双方同时失格" : !left && !right ? "野战到时" : "组织兵力崩溃或全军离场";
+            reason = held ? "守方坚持至目标时刻" : left && right ? "双方同时失格" : !left && !right ? "野战到时" : armies.Any(a=>a.Stance==Stance.Withdraw) ? "全军撤退" : "组织兵力崩溃或全军离场";
             Complete = outcome == BattleOutcome.Draw || rules.End.PursuitLimit == 0 || !Fugitives().Any();
             if (Complete && outcome != BattleOutcome.Draw) FinishFlight();
         }

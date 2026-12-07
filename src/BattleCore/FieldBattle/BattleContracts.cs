@@ -9,6 +9,9 @@ namespace WarringStates.BattleCore.FieldBattle
         public string BattleId = "";
         public string RulesVersion = "";
         public bool CommandBattle;
+        // Only used by a designated defensive objective. Null retains the field rules.
+        public BattleSide? Defender;
+        public int DefenseTargetTicks;
         public uint Seed;
         public CoverPatch[] Woodland = Array.Empty<CoverPatch>();
         public ArmyInput Player = new ArmyInput(), Enemy = new ArmyInput();
@@ -30,6 +33,7 @@ namespace WarringStates.BattleCore.FieldBattle
         public ArmyFormation Shape;
         public MusterStock? Stock;
         public string? BatteryCrewId;
+        public string? CommanderGuardId;
         public string CommanderId = "";
         public Stance Stance;
         public AiTemplate? Controller;
@@ -51,6 +55,8 @@ namespace WarringStates.BattleCore.FieldBattle
         public BattleSide Side;
         public string CommanderId = "";
         public decimal CommanderRating;
+        public string? CommanderGuardId;
+        public FlightFate? CommanderFlight;
         public decimal OrganizedFraction, HighlightImpact;
         public int[] HighlightCounts = new int[4];
         public SquadLedger[] Squads = Array.Empty<SquadLedger>();
@@ -111,10 +117,14 @@ namespace WarringStates.BattleCore.FieldBattle
         internal CommandType? Local;
         internal string? OrderedTarget;
         internal BattleZone? OrderedZone;
+        internal FieldSquad? Bypass;
+        internal decimal BypassX;
         internal FieldSquad? Target, PreparedTarget, FlankTarget;
         internal decimal FlankX;
         internal bool OnFlankLane, PastFlank;
         internal decimal DamageRemainder;
+        public int LastEffectiveAttack { get; internal set; }
+        internal string? BlockedBy;
         internal FieldSquad(SquadFixture input, BattleSide side, DeploymentRules grid)
         {
             Id = input.Id;
@@ -136,7 +146,7 @@ namespace WarringStates.BattleCore.FieldBattle
     internal sealed class FieldArmy
     {
         internal readonly ArmyFormation Shape;
-        internal readonly FieldSquad? Battery;
+        internal readonly FieldSquad? Battery, CommanderGuard;
         internal int NextStone;
         internal readonly string Commander;
         internal readonly AiTemplate? Controller;
@@ -173,6 +183,8 @@ namespace WarringStates.BattleCore.FieldBattle
                     throw new ArgumentException("Invalid squad: " + s.Id);
             Squads = army.Squads.OrderBy(s => s.Id, StringComparer.Ordinal).Select(s => new FieldSquad(s, side, grid)).ToArray();
             if(army.BatteryCrewId!=null) Battery=Squads.SingleOrDefault(s=>s.Id==army.BatteryCrewId) ?? throw new ArgumentException("Unknown siege crew.");
+            if(army.CommanderGuardId!=null) CommanderGuard=Squads.SingleOrDefault(s=>s.Id==army.CommanderGuardId)
+                ?? throw new ArgumentException("Unknown commander guard.");
             Initial = Squads.Sum(s => (long)s.Initial);
         }
     }

@@ -12,6 +12,7 @@
     <PackageReference Include="NUnit" Version="4.2.2" />
     <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <None Include="../../docs/reports/gate1/xinzheng-baseline.json" Link="config/xinzheng-baseline.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../config/*.json" Link="config/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

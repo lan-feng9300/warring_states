@@ -45,7 +45,7 @@ namespace WarringStates.BattleCore.FieldBattle
             }
 
             var c = Combat;
-            if (!Fraction(c.Variation) || !Fraction(c.BaseEffect) || !Stat(c.RoutBelow) ||
+            if (new[]{c.FrontShare,c.ChargeShare,c.RangedShare}.Any(v=>v<=0 || v>1) || !Fraction(c.Variation) || !Fraction(c.BaseEffect) || !Stat(c.RoutBelow) ||
                 !Stat(c.WeakFormation) || !Stat(c.CoverFormation) || !Stat(c.TiredEnergy) ||
                 !Nonnegative(c.DamageRate, c.ArcherMelee, c.ChargeMultiplier, c.BracedMultiplier, c.ShieldBlock,
                     c.RunSpeed, c.CoverHalfWidth, c.MoraleLossPerPercent, c.FormationLossPerPercent,
@@ -95,6 +95,7 @@ namespace WarringStates.BattleCore.FieldBattle
     }
     public sealed class CombatRules
     {
+        public decimal FrontShare=1, ChargeShare=1, RangedShare=1;
         public decimal DamageRate, BaseEffect, Variation, ArcherMelee, ChargeMultiplier, BracedMultiplier,
             ShieldBlock, CoverFormation, WeakFormation, TiredEnergy, RunSpeed, CoverHalfWidth,
             MoraleLossPerPercent, FormationLossPerPercent, EnergyCost, IdleEnergy, IdleFormation,

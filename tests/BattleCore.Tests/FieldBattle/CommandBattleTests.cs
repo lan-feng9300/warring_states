@@ -215,4 +215,118 @@ public class CommandBattleTests
         Assert.That(events.Any(e=>e.Type=="StoneImpact"),Is.True);
         Assert.That(sim.Squads[1].Soldiers,Is.EqualTo(1000));
     }
+    [Test]
+    public void ShortCrewScalesProjectileAtLaunchOnEitherSide()
+    {
+        int FirstImpact(int crew, bool enemy)
+        {
+            var battery=Unit("battery",UnitType.Archer,n:crew);
+            var target=Unit("target",UnitType.Shield);
+            var b=Match(new[]{enemy?target:battery},new[]{enemy?battery:target});
+            (enemy?b.Enemy:b.Player).BatteryCrewId=battery.Id;
+            b.Player.Stance=b.Enemy.Stance=Stance.Steady;
+            var sim=new FieldBattleSimulation(rules,b);
+            for(int i=0;i<=rules.Tactics.StoneFlight;i++)sim.Advance(Array.Empty<BattleCommand>());
+            return sim.LastImpacts.Single(h=>h.Kind==ImpactKind.Stone).Lost;
+        }
+        foreach(bool enemy in new[]{false,true}){
+            int full=FirstImpact(rules.Tactics.FullStoneCrew,enemy);
+            Assert.That(FirstImpact(7,enemy),Is.EqualTo(full*7m/rules.Tactics.FullStoneCrew).Within(1));
+        }
+    }
+
+    [Test]
+    public void CloseContactRevealsRanksAtWoodlandEdge()
+    {
+        var b=Match(new[]{Unit("spear",UnitType.Spear)},new[]{Unit("rider",UnitType.Cavalry)});
+        b.Woodland=new[]{new CoverPatch{Left=8,Right=12,Near=22,Far=36,SpeedFactor=.65m,AmbushTicks=8}};
+        var sim=new FieldBattleSimulation(rules,b);
+        var attackers=new HashSet<string>();
+        while(!sim.Complete){
+            sim.Advance(Array.Empty<BattleCommand>());
+            foreach(var hit in sim.LastImpacts)attackers.Add(hit.Source);
+        }
+        Assert.That(attackers,Is.EquivalentTo(new[]{"rider","spear"}));
+    }
+
+    [Test]
+    public void RearRankFindsAFreeLaneBehindAStationaryFriendlyBattery()
+    {
+        var b=Match(new[]{Unit("crew",UnitType.Archer),Unit("rear",UnitType.Spear,row:2)},
+            new[]{Unit("enemy",UnitType.Shield)});
+        b.Player.BatteryCrewId="crew";b.Enemy.Stance=Stance.Steady;
+        var sim=new FieldBattleSimulation(rules,b);
+        var rear=sim.Squads.Single(s=>s.Id=="rear");
+        var initialX=rear.X;
+        bool bypassed=false,attacked=false;
+        while(!sim.Complete){
+            sim.Advance(Array.Empty<BattleCommand>());
+            bypassed|=Math.Abs(rear.X-initialX)>=2*rules.Tactics.HalfWidth;
+            attacked|=sim.LastImpacts.Any(h=>h.Source==rear.Id);
+        }
+        Assert.That(bypassed && attacked,Is.True);
+    }
+
+    [TestCase(BattleSide.Player,BattleOutcome.PlayerVictory)]
+    [TestCase(BattleSide.Enemy,BattleOutcome.EnemyVictory)]
+    public void DefensiveDeadlineRequiresAnEligibleDefender(BattleSide defender,BattleOutcome expected)
+    {
+        var b=Match(new[]{Unit("a",UnitType.Spear)},new[]{Unit("b",UnitType.Spear)});
+        b.Defender=defender;b.DefenseTargetTicks=rules.End.CollapseHold;
+        b.Player.Stance=b.Enemy.Stance=Stance.Steady;
+        Assert.That(FieldBattleSimulation.Delegate(rules,b).Outcome,Is.EqualTo(expected));
+        b.Enemy.Squads[0].Morale=b.Player.Squads[0].Morale=0;
+        Assert.That(FieldBattleSimulation.Delegate(rules,b).Outcome,Is.EqualTo(BattleOutcome.Draw));
+    }
+
+    [Test]
+    public void RoutedOrExitedRankCannotDealNewOrdinaryHits()
+    {
+        rules.Units[(int)UnitType.Archer].Range=100;
+        var b=Match(new[]{Unit("archer",UnitType.Archer),Unit("support",UnitType.Spear,0)},new[]{Unit("target",UnitType.Shield)});
+        b.Player.Squads[0].Morale=1;
+        b.Player.Stance=b.Enemy.Stance=Stance.Steady;
+        var sim=new FieldBattleSimulation(rules,b);
+        sim.Advance(Array.Empty<BattleCommand>());
+        var archer=sim.Squads.Single(s=>s.Id=="archer");
+        Assert.That(archer.Routed,Is.True);
+        while(!sim.Complete){
+            sim.Advance(Array.Empty<BattleCommand>());
+            Assert.That(sim.LastImpacts.Any(h=>h.Source==archer.Id),Is.False);
+        }
+        Assert.That(archer.Flight,Is.EqualTo(FlightFate.Escaped));
+    }
+
+
+    [TestCase(1013u)]
+    [TestCase(1014u)]
+    [TestCase(1015u)]
+    public void FrozenXinzhengArrivalRewardsClosingTheRange(uint seed)
+    {
+        var header=JsonConvert.DeserializeObject<Newtonsoft.Json.Linq.JObject>(
+            File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"config","xinzheng-baseline.json")),
+            new JsonSerializerSettings{FloatParseHandling=FloatParseHandling.Decimal})!;
+        var input=header["input"]!.ToObject<BattleInputSnapshot>()!;
+        rules.Units[(int)UnitType.Archer].Range=(decimal)header["rules"]!["Units"]![(int)UnitType.Archer]!["Range"]!;
+        input.RulesVersion=rules.Version;input.Seed=seed;
+        Assert.That((input.Player.Squads.Sum(s=>s.Soldiers),input.Enemy.Squads.Sum(s=>s.Soldiers)),Is.EqualTo((2500,700)));
+        var held=FieldBattleSimulation.Delegate(rules,input);
+        input.Commands=new[]{new BattleCommand{Id="advance",Tick=1,Type=CommandType.SetStance,Stance=Stance.Assault}};
+        var pushed=FieldBattleSimulation.Delegate(rules,input);
+        Assert.That(pushed.Armies[1].Squads.Sum(s=>s.Returned),Is.LessThan(held.Armies[1].Squads.Sum(s=>s.Returned)));
+        Assert.That(pushed.DecisionTick,Is.LessThan(held.DecisionTick));
+    }
+
+    [Test]
+    public void WithdrawingCommanderEntersPursuitWithHisSurvivingGuard()
+    {
+        var b=Match(new[]{Unit("rider",UnitType.Cavalry)},new[]{Unit("guard",UnitType.Shield)});
+        b.Enemy.CommanderGuardId="guard";
+        b.Commands=new[]{new BattleCommand{Id="retire",Tick=35,Side=BattleSide.Enemy,Type=CommandType.SetStance,Stance=Stance.Withdraw}};
+        var r=FieldBattleSimulation.Delegate(rules,b);
+        Assert.That(r.DecisionTick,Is.EqualTo(35));
+        Assert.That(r.ElapsedTicks,Is.GreaterThan(r.DecisionTick));
+        Assert.That(r.Armies[1].CommanderFlight,Is.EqualTo(r.Armies[1].Squads.Single().Flight));
+        Assert.That(r.Armies[1].CommanderFlight,Is.Not.EqualTo(FlightFate.None));
+    }
 }

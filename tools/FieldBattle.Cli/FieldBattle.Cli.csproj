@@ -6,6 +6,8 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../BattleTheatre/Assets/Theatre/CampaignMatch.cs" Link="CampaignMatch.cs" />
+    <None Include="../../BattleTheatre/Assets/Theatre/Resources/Hexi.json" Link="Hexi.json" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../../src/BattleCore/BattleCore.csproj" />
     <ProjectReference Include="../../src/CampaignCore/CampaignCore.csproj" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />

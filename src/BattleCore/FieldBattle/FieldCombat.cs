@@ -11,6 +11,9 @@ namespace WarringStates.BattleCore.FieldBattle
         private sealed class Hit
         {
             internal FieldSquad Source = null!, Target = null!;
+            internal object? Factors;
+            internal decimal Participants;
+            internal decimal BasePower, Modifier, Variation=1;
             internal decimal Damage, Morale, Formation, OriginX, OriginY;
             internal ImpactKind Kind;
             internal string Cause = "";
@@ -78,7 +81,7 @@ namespace WarringStates.BattleCore.FieldBattle
                 int lost = (int)Math.Min(f.Soldiers, decimal.Floor(damage));
                 f.DamageRemainder = damage - decimal.Floor(damage);
                 f.Soldiers -= lost;
-                if (commandBattle && lost > 0)
+                if ((commandBattle || Trace != null) && total > 0)
                 {
                     // Attribute the already-settled integer loss, including overkill and fractional carry.
                     decimal cumulative = 0;
@@ -86,8 +89,10 @@ namespace WarringStates.BattleCore.FieldBattle
                     foreach (var hit in group)
                     {
                         cumulative += hit.Damage;
-                        int share = (int)decimal.Floor(lost * cumulative / total) - assigned;
-                        if (share > 0) impacts.Add(new FieldImpact(hit.Kind, hit.Source.Id, f.Id, share, hit.OriginX, hit.OriginY));
+                        int share = (cumulative == total ? lost : (int)decimal.Floor(lost * (cumulative / total))) - assigned;
+                        if (share>0)hit.Source.LastEffectiveAttack=Tick;
+                        if (Trace != null) TraceAttack(hit, share);
+                        if (commandBattle && share > 0) impacts.Add(new FieldImpact(hit.Kind, hit.Source.Id, f.Id, share, hit.OriginX, hit.OriginY));
                         assigned += share;
                     }
                 }
@@ -95,17 +100,24 @@ namespace WarringStates.BattleCore.FieldBattle
                 f.Morale = Stat(f.Morale - percent * rules.Combat.MoraleLossPerPercent);
                 var reduction = f.Holding ? rules.Combat.SteadyFormationLoss : 1;
                 f.Formation = Stat(f.Formation - percent * rules.Combat.FormationLossPerPercent * reduction);
+                Trace?.Invoke(new {Tick,kind="attrition",f.Id,lost,percent,moraleLoss=percent*rules.Combat.MoraleLossPerPercent,
+                    formationLoss=percent*rules.Combat.FormationLossPerPercent*reduction,f.Morale,f.Formation});
                 foreach (var h in group.Where(h => h.Highlight)) CommitHighlight(h);
             }
             LastImpacts = impacts.ToArray();
             foreach (var s in squads.Where(s => s.Active))
             {
+                var energyBefore=s.Energy;
+                var formationBefore=s.Formation;
                 if (engaged.Contains(s)) s.Energy = Stat(s.Energy - rules.Combat.EnergyCost);
                 else if (!s.Moved)
                 {
                     s.Energy = Stat(s.Energy + rules.Combat.IdleEnergy);
                     s.Formation = Stat(s.Formation + rules.Combat.IdleFormation);
                 }
+                if(Trace!=null && (s.Energy!=energyBefore || s.Formation!=formationBefore))
+                    Trace(new {Tick,kind="recovery",s.Id,reason=engaged.Contains(s)?"接战消耗":"静止恢复",
+                        energyDelta=s.Energy-energyBefore,formationDelta=s.Formation-formationBefore});
             }
             foreach (var a in armies.Where(a => a.Squads.Any(engaged.Contains)))
                 a.Authority = Math.Min(rules.Command.AuthorityMax, a.Authority + rules.Command.EngagedGain);
@@ -129,11 +141,19 @@ namespace WarringStates.BattleCore.FieldBattle
             if(commandBattle && charge && !blocked) Log("CavalryContact",s,f,"骑队助跑接敌");
             if(s.DirectedCharge && Melee(s,f))s.LocalUntil=Tick+1;
             if (blocked) Log("ChargeBlocked", f, s, "正面拒马取消冲锋爆发");
-            var h = new Hit { Source = s, Target = f, OriginX = s.X, OriginY = s.Y,
-                Kind = s.Unit == UnitType.Archer && !Melee(s,f) ? ImpactKind.Arrow : ImpactKind.Melee, Damage = s.Soldiers * p.DamageRate * troop.Attack /
+            decimal variation=1 + (2 * random.NextFraction() - 1) * p.Variation;
+            decimal participants=s.Soldiers;
+            if(commandBattle) participants*=charge && !blocked ? p.ChargeShare :
+                s.Unit==UnitType.Archer && !Melee(s,f) ? p.RangedShare : p.FrontShare;
+            var h = new Hit { Participants=participants, BasePower=participants*p.DamageRate,
+                Modifier=multiplier, Variation=variation, Source = s, Target = f, OriginX = s.X, OriginY = s.Y,
+                Kind = s.Unit == UnitType.Archer && !Melee(s,f) ? ImpactKind.Arrow : ImpactKind.Melee, Damage = participants * p.DamageRate * troop.Attack /
                 rules.Units[(int)f.Unit].Defense * troop.Versus[(int)f.Unit] * Effect(s.Training) *
                 Effect(s.Energy) * Effect(s.Formation) * Effect(s.Morale) * multiplier *
-                (1 + (2 * random.NextFraction() - 1) * p.Variation) };
+                variation };
+            if (Trace!=null) h.Factors=new {troop.Attack, defense=rules.Units[(int)f.Unit].Defense,
+                versus=troop.Versus[(int)f.Unit], training=Effect(s.Training),energy=Effect(s.Energy),
+                formation=Effect(s.Formation),morale=Effect(s.Morale),s.Holding,a.Stance,covered,charge,blocked};
             bool window;
             string cause;
             switch (s.Unit)

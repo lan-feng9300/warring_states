@@ -25,7 +25,8 @@ namespace WarringStates.BattleCore.FieldBattle
         {
             var patch = TerrainAt(s);
             if (s.Concealed && patch == null) s.AmbushUntil = Tick + s.CoverWindow - 1;
-            s.Concealed = patch != null && s.Active;
+            s.Concealed = patch != null && s.Active &&
+                !Enemy(s.Side).Squads.Any(foe=>foe.Active && Melee(s,foe));
             if (s.Concealed) s.CoverWindow = patch!.AmbushTicks;
         }
     }

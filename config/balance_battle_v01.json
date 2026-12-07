@@ -1,11 +1,11 @@
 {
-  "version": "field-v01",
+  "version": "field-gate1-v2",
   "tickSeconds": 1,
   "tactics": {
     "arrowAttack": 1.20, "arrowExposedLoss": 1.35, "wingAttack": 1.15,
     "centerDefense": 0.80, "ringDefense": 1.20, "ringSpeed": 0.60, "cavalrySprint": 4, "ambushSpeed": 1.6, "ambushSpeedTicks": 2,
     "halfWidth": 1.9, "halfDepth": 1.6, "pushPerTick": 0.40,
-    "stoneRange": 55, "stoneRadius": 4, "stoneDamage": 38,
+    "fullStoneCrew": 100, "stoneRange": 55, "stoneRadius": 4, "stoneDamage": 38,
     "stoneReload": 14, "stoneFlight": 2, "heavyLoss": 24
   },
   "deployment": { "columns": 6, "rows": 4, "maxSquads": 8, "maxReserves": 2, "cell": 4, "rearInset": 2, "depth": 64, "supportRadius": 6, "meleeRange": 2, "flankOffset": 4 },
@@ -22,6 +22,7 @@
     { "unit": "Cavalry", "minFormation": 50, "minEnergy": 35, "prepare": 2, "cooldown": 10, "cost": 8, "morale": 20, "formation": 25 }
   ],
   "combat": {
+    "frontShare": 0.55, "rangedShare": 0.75, "chargeShare": 0.85,
     "damageRate": 0.014, "baseEffect": 0.5, "variation": 0.08, "archerMelee": 0.45,
     "chargeMultiplier": 1.6, "bracedMultiplier": 0.4, "shieldBlock": 0.5, "coverFormation": 60,
     "weakFormation": 55, "tiredEnergy": 45, "runSpeed": 1.4, "coverHalfWidth": 0.8,
