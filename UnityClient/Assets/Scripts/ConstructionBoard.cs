@@ -67,6 +67,7 @@ public sealed partial class CampaignBoard
         Paint("terrain",24,138,1392,565);
         Label(names[player]+"国疆域",55,156,400,56,36,Ink,true);
         if(world.Nations[player].IsEliminated){Label("国祚已终",588,340,323,64,38,Red,true);return;}
+        int mapStart=page.childCount;
         var capital=new Vector2(720,419);
         var holdings=cfg.Cities.Where(c=>c.Id==Seat || world.Cities[c.Id].Owner==player).ToArray();
         float fit=Mathf.Min(2.7f,holdings.Min(c=>534f/Mathf.Max(1,Mathf.Abs(c.X-nodes[Seat].x))),
@@ -96,6 +97,23 @@ public sealed partial class CampaignBoard
             Control(seat?"capitalCity":"holding"+id,icon,inspect,true);
             Btn(seat?"enterCapital":"holdingLabel"+id,seat?(site.Owner==player?"都城 · "+Seat: Seat+" · "+names[site.Owner]+"占领"):names[id],
                 at.x-(seat?98:67),at.y+width*.16f,seat?196:134,44,inspect,seat);
+        }
+        if(!deferConquest && conquestCity!=null && Visible(conquestCity)){
+            var point=Position(conquestCity);
+            var viewport=Rect("疆域画框",24,138,1392,565);
+            viewport.gameObject.AddComponent<UnityEngine.UI.RectMask2D>();
+            var layer=Rect("新土入版图",-24,-138,1440,810,viewport);
+            int count=page.childCount-mapStart-1;
+            for(int i=0;i<count;i++)page.GetChild(mapStart).SetParent(layer,false);
+            var wash=Rect("疆域染墨",point.x-110,point.y-110,220,220,layer).gameObject.AddComponent<RealmWash>();
+            wash.raycastTarget=false;wash.color=RealmColor(player);wash.transform.SetAsFirstSibling();
+            var seal=Box("朱砂印",point.x-108,point.y-102,216,52,Red);
+            seal.SetParent(layer,false);seal.localRotation=Quaternion.Euler(0,0,5);
+            var words=Label(conquestSeal,0,0,216,52,29,Paper,true,TextAnchor.MiddleCenter);
+            words.rectTransform.SetParent(seal,false);
+            StartCoroutine(FocusConquest(layer,point,seal,wash));
+            Btn("skipConquest","收印",1255,150,134,42,Draw);
+            conquestCity=null;
         }
     }
     void CapitalHome(){

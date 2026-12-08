@@ -103,6 +103,12 @@ namespace WarringStates.BattleCore.FieldBattle
                         int share = (cumulative == total ? lost : (int)decimal.Floor(lost * (cumulative / total))) - assigned;
                         if (share>0)hit.Source.LastEffectiveAttack=Tick;
                         if (Trace != null) TraceAttack(hit, share);
+                        if(share>0 && hit.Kind==ImpactKind.Stone && hit.Source.Active)
+                            Direct(DirectorKind.StoneStrike,hit.Source,f,"挥手落砲，石雨撕开敌阵",impact:share);
+                        if(share>0 && f==Army(f.Side).CommanderGuard && (f.Soldiers==0 || f.Morale>=rules.Combat.RoutBelow &&
+                            f.Morale-lost*100m/f.Initial*rules.Combat.MoraleLossPerPercent<rules.Combat.RoutBelow) &&
+                            hit==group.OrderByDescending(v=>v.Damage).First())
+                            Direct(DirectorKind.GuardRout,hit.Source,f,"直取中军，敌帅旗阵溃散",true);
                         if (commandBattle && share > 0) impacts.Add(new FieldImpact(hit.Kind, hit.Source.Id, f.Id, share, hit.OriginX, hit.OriginY));
                         assigned += share;
                     }
@@ -149,8 +155,10 @@ namespace WarringStates.BattleCore.FieldBattle
             if (s.Unit == UnitType.Archer) multiplier *= Melee(s, f) ? p.ArcherMelee : covered ? p.ShieldBlock : 1;
             if(commandBattle) multiplier*=FormationFactor(s,f);
             if (charge) multiplier *= blocked ? p.BracedMultiplier : p.ChargeMultiplier;
+            if(commandBattle && charge && !blocked) Direct(DirectorKind.CavalryContact,s,f,"催骑撞开敌阵");
             if(commandBattle && charge && !blocked) Log("CavalryContact",s,f,"骑队助跑接敌");
             if(s.DirectedCharge && Melee(s,f))s.LocalUntil=Tick+1;
+            if(blocked) Direct(DirectorKind.ChargeBlocked,f,s,"立枪截住敌骑");
             if (blocked) Log("ChargeBlocked", f, s, "正面拒马取消冲锋爆发");
             decimal variation=1 + (2 * random.NextFraction() - 1) * p.Variation;
             decimal participants=s.Soldiers;
@@ -216,7 +224,7 @@ namespace WarringStates.BattleCore.FieldBattle
 
         private bool ActiveChargeOrder(FieldSquad s) => s.Local == CommandType.Charge && Tick >= s.LocalFrom && Tick < s.LocalUntil;
 
-        private void CommitHighlight(Hit h)
+        private void CommitHighlight(Hit h,string openingOrder="")
         {
             var s = h.Source;
             var f = h.Target;
@@ -232,9 +240,14 @@ namespace WarringStates.BattleCore.FieldBattle
             a.Impact += morale + formation;
             var activeLocal = Tick >= s.LocalFrom && Tick < s.LocalUntil;
             var e = Log(s.Unit.ToString(), s, f, h.Cause, activeLocal ? s.LocalCommandId : "",
-                formation > rule.Formation ? s.BuffCommandId : "");
+                formation > rule.Formation ? s.BuffCommandId : "",openingOrder);
             e.MoraleDelta = -morale;
             e.FormationDelta = -formation;
+            var kind = s.Unit==UnitType.Cavalry ? DirectorKind.CavalryBreach : s.Unit==UnitType.Spear ? DirectorKind.SpearCounter :
+                s.Unit==UnitType.Archer ? DirectorKind.ArrowStorm : DirectorKind.HeavyAdvance;
+            var line = s.Unit==UnitType.Cavalry ? "率铁骑斜刺破阵" : s.Unit==UnitType.Spear ? "立枪如林，迎头截住敌骑" :
+                s.Unit==UnitType.Archer ? "一声令下，箭雨覆阵" : "催动重步，踏开敌军阵线";
+            Direct(kind,s,f,line,openingOrder!="" || s.Unit==UnitType.Cavalry || s.Unit==UnitType.Shield || f.Morale<rules.Combat.RoutBelow,e.ContributingCommandIds.FirstOrDefault()??"",morale+formation);
             highlights.Add(e);
         }
     }

@@ -208,7 +208,7 @@ namespace Hexi
             deploymentPanel.gameObject.SetActive(false);preparing=false;return true;
         }
         void BindSimulation(){
-            foreach(var s in sim.Squads){bands[s.Id].Bind(s);strength[s.Id]=s.Soldiers;}
+            foreach(var s in sim.Squads)bands[s.Id].Bind(s);
         }
     }
 }

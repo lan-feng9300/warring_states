@@ -15,12 +15,13 @@ namespace Hexi
             public string Subject, TrackedSquad;
             public decimal Shock;
             public bool Directed;
-            public Vector2 Source,Target;
+
+            public ContactFrame[] Frames;
+            public string Victim;
             public string Title,Comment;
         }
         readonly List<Moment> film=new List<Moment>();
         readonly List<BattleCommand> orders=new List<BattleCommand>();
-        readonly Dictionary<string,string> previousAim=new Dictionary<string,string>();
         readonly Dictionary<string,Queue<Vector2>> stoneAim=new Dictionary<string,Queue<Vector2>>();
         int[] featured=Array.Empty<int>();bool showAll;
         int[] ClipSet()=>showAll?Enumerable.Range(0,film.Count).ToArray():featured;
@@ -48,19 +49,25 @@ namespace Hexi
                 formationNames.Add(squad.Id,nation+troop+ordinal+"队");
             }
         }
-        void Record(string title,string text,Vector2 from,Vector2 to,decimal shock=0,bool directed=false,int priority=0,string subject=null,string trackedSquad=null){
-            if(!replaying)film.Add(new Moment{Tick=sim.Tick,Title=title,Comment=text,Source=from,Target=to,Shock=shock,Directed=directed,Priority=priority,Subject=subject,TrackedSquad=trackedSquad});
-        }
         void ShowResult(){
             if(resultSheet!=null)return;
             finished=sim;pending=null;paused=false;
             foreach(var b in bands.Values)b.PauseDust(true);
-            hud.SetActive(false);if(orderPanel!=null)orderPanel.gameObject.SetActive(false);
+            hud.SetActive(false);
             var r=sim.Report();var ink=C("26312b");var gold=C("e0b677");var paper=C("f7e6bf");
+            film.Clear();
+            foreach(var clipData in r.Clips){
+                var ev=clipData.Event;
+                film.Add(new Moment {Tick=ev.Anchor.Tick,Title=TitleOf(ev.Kind),Comment=ev.Caption,
+                    Subject=ev.CommanderId,TrackedSquad=ev.SourceId,Victim=ev.TargetId,Frames=clipData.Frames,
+                    Directed=orders.Any(o=>o.Id==ev.CommandId),Shock=ev.Impact,
+                    Priority=ev.Kind==DirectorKind.CommanderCapture?6:ev.CutIn?4:ev.Kind==DirectorKind.Encirclement?3:1});
+            }
             var match=CampaignMatch.Current;
             bool review=match?.Rewards!=null;
             int offset=review?122:0;
             resultSheet=Panel("战后军报",canvas,310,review?36:85,820,review?800:650,ink);var p=resultSheet;
+            p.anchorMin=p.anchorMax=p.pivot=new Vector2(.5f,.5f);p.anchoredPosition=Vector2.zero;
             Panel("卷边",p,0,0,820,5,gold);Label(p,PlaceName+"战报",35,25,360,36,20,gold);
             string outcome=r.Outcome==BattleOutcome.Draw?"两军战平":r.Outcome==BattleOutcome.PlayerVictory?Friendly+"军得胜":Hostile+"军得胜";
             string timing=$"第 {r.DecisionTick} 秒判定　·　追捕 {r.ElapsedTicks-r.DecisionTick} 秒　·　{r.Reason}";
@@ -108,6 +115,38 @@ namespace Hexi
             if(CampaignMatch.Current==null)Button(p,ambushTrial?"再演练一次":"返回军议",585,563,200,47,Restart);
             else Button(p,"结算并返回地图",550,563+offset,235,47,()=>match.Settle(r));
             SelectClip(0);
+            if(review)ShowLaurels(r,match);
+        }
+
+        void ShowLaurels(BattleResultReport report,CampaignMatch match){
+            var winner=report.Armies.OrderByDescending(a=>a.CommanderRating).ThenByDescending(a=>a.HighlightImpact).First();
+            var force=winner.Side==BattleSide.Player?match.Player:match.Enemy;
+            var card=Panel("论功",resultSheet,0,0,820,800,C("342c26"));
+            card.GetComponent<Image>().raycastTarget=true;
+            var texture=Portrait(force.GeneralKey,force.Commander,out var uv);
+            var art=Place("主将立绘",card,220,64,380,380).gameObject.AddComponent<RawImage>();
+            art.texture=texture;art.uvRect=uv;art.enabled=texture!=null;art.raycastTarget=false;
+            Label(card,PlaceName+"之战 · "+(report.Outcome==BattleOutcome.Draw?"战平":report.Outcome==BattleOutcome.PlayerVictory?"得胜":"失利"),
+                20,8,780,50,26,C("d4ae72"),true,TextAnchor.MiddleCenter);
+            Label(card,"本场 MVP　"+force.Commander,20,444,780,68,44,C("ffe0a1"),true,TextAnchor.MiddleCenter);
+            var rating=Label(card,"",80,517,660,48,30,C("f4dfbb"),true,TextAnchor.MiddleCenter);
+            var bar=Panel("战评",card,100,578,0,9,C("e5ad53"));
+            var promoted=Label(card,match.Promoted?.Invoke(report,winner.Side)==true?"破 境　·　晋 星":force.Rank,
+                40,602,740,48,28,C("ffcf67"),true,TextAnchor.MiddleCenter);
+            StartCoroutine(RevealScore());
+            System.Collections.IEnumerator RevealScore(){
+                for(float t=0;card && card.gameObject.activeInHierarchy;t+=Time.unscaledDeltaTime){
+                    float pct=Mathf.SmoothStep(0,1,Mathf.Clamp01(t/.9f));
+                    rating.text=$"统军战评　{(float)winner.CommanderRating*pct:0.00}";
+                    bar.sizeDelta=new Vector2(62*(float)winner.CommanderRating*pct,9);
+                    promoted.color=new Color(1,.82f,.43f,pct);
+                    if(pct>=1)yield break;
+                    yield return null;
+                }
+            }
+            Button(card,"战报与集锦",52,712,202,55,()=>card.gameObject.SetActive(false));
+            Button(card,"下一拍",288,712,235,55,()=>match.Settle(report),true);
+            Button(card,"跳过仪式",560,712,206,55,()=>{match.SkipCeremony=true;match.Settle(report);});
         }
         void Restart()=>UnityEngine.SceneManagement.SceneManager.LoadScene("Field");
         void SelectClip(int delta){
@@ -121,7 +160,7 @@ namespace Hexi
         void PlayClip(){
             if(film.Count==0||finished==null)return;
             replaying=true;paused=false;reelTime=0;
-            var m=film[clip];bool breach=m.Title=="侧后破阵";int start=Math.Max(0,m.Tick-(breach?3:2));
+            var m=film[clip];bool breach=m.Title=="单骑破阵";int start=m.Frames[0].Tick;
             sim=new FieldBattleSimulation(rules,input);
             // Warm up the lead-in, including projectiles already in flight, on a disposable battle.
             int warm=Math.Max(0,start-rules.Tactics.StoneFlight-(int)FieldCasualties.Lifetime-2);
@@ -170,7 +209,7 @@ namespace Hexi
             replayCaption.text=sim.Tick>=moment.Tick?moment.Comment:
                 moment.Title=="帅旗被俘"?moment.Subject+"正在撤离，追兵能截住帅旗吗？":
                 moment.Title=="拒马拦截"?"敌骑逼近，枪阵能否接住这次冲锋？":
-                moment.Title=="侧后破阵"?"骑队正在绕侧，敌阵会被冲开吗？":"第 "+moment.Tick+" 秒 · 接敌前";
+                moment.Title=="单骑破阵"?"骑队正在绕侧，敌阵会被冲开吗？":moment.Subject+"指向"+FormationName(moment.Victim)+"，"+FormationName(moment.TrackedSquad)+"即将出手！";
         }
         BattleCommand[] OrdersAt(int tick)=>orders.Where(c=>c.Tick==tick).ToArray();
         void EndClip(){

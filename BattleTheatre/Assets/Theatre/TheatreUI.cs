@@ -11,7 +11,8 @@ namespace Hexi
     public sealed partial class Theatre
     {
         RectTransform canvas;GameObject briefPanel,hud,focus;Text briefCount,composition,scout,ambush,briefDetail,clock,hanCount,weiCount,lastEvent,focusText,pauseText,zoomText,speedText;
-        RectTransform lossLayer;
+        RectTransform lossLayer,chaseBar;
+        readonly Text[] standardNames=new Text[2];
         Text friendlyCue, hostileCue;
         TacticalOpportunity friendlyWindow, hostileWindow;
         int cueTick = -1;
@@ -26,8 +27,8 @@ namespace Hexi
             string key=cue.Actor.Id+"/"+cue.Target.Id;
             if(watchedOpenings.Add(key))watchUntilTick=Math.Max(watchUntilTick,sim.Tick+cue.Remaining+1);
         }
-        float PlaybackRate=>!keyMoments || selectedBand!=null || paused?CommandSpeed:
-            sim.InPursuit || sim.Tick<watchUntilTick || focusUntil>visualTime || orderPanel!=null && orderPanel.gameObject.activeSelf?
+        float PlaybackRate=>openingSlow>0?.35f:!keyMoments || selectedBand!=null || paused?CommandSpeed:
+            sim.InPursuit || sim.Tick<watchUntilTick || focusUntil>visualTime?
             Mathf.Min(1,speed):Mathf.Max(2,speed);
         Text highlightSetting;
         Text stanceStatus;
@@ -83,16 +84,35 @@ namespace Hexi
             BuildSelection(h);
             hanCount=Label(bottom,"",24,3,285,35,23,paper,true);
             lastEvent=Label(bottom,"盾列迎敌　·　弓手候令",24,37,294,42,17,gold);
-            stanceStatus=Label(bottom,"",335,0,400,31,18,gold);
-            for(int i=0;i<stanceButtons.Length;i++){
+            stanceStatus=Label(bottom,"",254,0,244,24,15,gold);
+            for(int i=0;i<3;i++){
                 var stance=(Stance)i;
-                var label=Button(bottom,stanceNames[i],335+i*130,32,120,43,
-                    ()=>{if(pending==null)SubmitOrder(CommandType.SetStance,stance,null,null);});
-                stanceButtons[i]=label.GetComponentInParent<Button>();
+                stanceButtons[i]=Button(bottom,stanceNames[i],254+i*64,29,61,42,
+                    ()=>SubmitOrder(CommandType.SetStance,stance,null,null)).GetComponentInParent<Button>();
             }
-            pauseText=Button(bottom,"暂停",754,19,103,44,TogglePause);speedText=Button(bottom,"1×",869,19,80,44,()=>{keyMoments=false;pace.text="完整指挥";speed=speed==1?2:speed==2?.5f:1;});
-            zoomText=Button(bottom,"近观",961,19,98,44,()=>closeView=!closeView);
-            Button(bottom,"打开军令",1071,19,139,44,ToggleOrders);if(CampaignMatch.Current==null)Button(bottom,"重开军议",1222,19,182,44,Restart);
+            strikeButton=Button(bottom,"突击敌阵",460,12,150,58,()=>QuickOrder(CommandType.Charge),true);
+            Button(bottom,"击鼓催阵",622,12,142,58,()=>QuickOrder(CommandType.Rally),true);
+            Button(bottom,"声东击西",776,12,142,58,()=>QuickOrder(CommandType.Feint),true);
+            Button(bottom,"增援",936,5,72,34,()=>{var unit=Own().FirstOrDefault(s=>s.Reserve);if(unit!=null)SubmitOrder(CommandType.DeployReserve,null,unit.Id,null);});
+            Button(bottom,"伏骑",936,42,72,34,Maneuver);
+            withdrawLabel=Button(bottom,"撤退",1016,5,98,34,()=>{
+                if(sim.InPursuit){SubmitOrder(CommandType.EndPursuit,null,null,null);return;}
+                if(withdrawLabel.text=="确认撤退")SubmitOrder(CommandType.SetStance,Stance.Withdraw,null,null);
+                else withdrawLabel.text="确认撤退";
+            });
+            Button(bottom,"死战破阵",1016,42,98,34,()=>QuickOrder(CommandType.Breakthrough));
+            pauseText=Button(bottom,"暂停",1130,20,84,45,TogglePause);
+            speedText=Button(bottom,"1×",1221,20,84,45,()=>{keyMoments=false;pace.text="完整指挥";speed=speed==1?2:speed==2?.5f:1;});
+            zoomText=Button(bottom,"近观",1312,20,100,45,()=>closeView=!closeView);
+            edgeGlow=new Image[2];
+            for(int i=0;i<2;i++){
+                var edge=Panel("战机边光",h,0,0,6,0,Color.clear);
+                edge.anchorMin=new Vector2(i,0);edge.anchorMax=new Vector2(i,1);edge.pivot=new Vector2(i,1);edgeGlow[i]=edge.GetComponent<Image>();
+            }
+            reticle=Button(h,"◎",0,0,108,82,()=>OpenTacticalCue(false));
+            var lens=Place("瞄准纹",reticle.transform.parent,9,0,90,82).gameObject.AddComponent<RawImage>();
+            lens.texture=Resources.Load<Texture2D>("FieldArt/focus");lens.color=new Color(1,.72f,.30f,.52f);lens.raycastTarget=false;
+            reticle.fontSize=59;reticle.GetComponentInParent<Image>().color=Color.clear;
             friendlyCue=Button(h,"战机",28,87,515,40,()=>OpenTacticalCue(false));
             hostileCue=Button(h,"敌情",28,132,515,40,()=>OpenTacticalCue(true));
             friendlyCue.transform.parent.gameObject.SetActive(false);
@@ -101,6 +121,15 @@ namespace Hexi
             spot=new Material(Resources.Load<Shader>("BattleFocus"));focus.GetComponent<Image>().material=spot;
             focusText=Label(focus.transform,"",0,580,1440,112,67,gold,true,TextAnchor.MiddleCenter);focusText.fontStyle=FontStyle.Bold;
             var stroke=focusText.gameObject.AddComponent<Shadow>();stroke.effectColor=C("552c21");stroke.effectDistance=new Vector2(2,-3);
+            focus.transform.SetSiblingIndex(1);
+            chaseBar=Panel("脱逃时限",top,620,64,290,7,C("e4a14c"));
+            for(int i=0;i<2;i++){
+                var force=i==0?CampaignMatch.Current?.Player:CampaignMatch.Current?.Enemy;
+                var army=i==0?input.Player:input.Enemy;
+                var standard=Panel("帅旗名号",h,0,0,164,30,C(i==0?"285047":"763f31"));
+                Panel("旗绣金边",standard,0,0,164,2,gold);
+                standardNames[i]=Label(standard,(force?.Rank??"主将")+" "+army.CommanderId,1,0,162,30,18,paper,true,TextAnchor.MiddleCenter);
+            }
             lossLayer=Place("阵前伤亡",canvas,0,0,0,0);
             for(int i=0;i<notices.Length;i++){
                 var n=notices[i]=Label(lossLayer,"",0,0,155,38,22,C("8e2b22"),true,TextAnchor.MiddleCenter);
@@ -135,6 +164,7 @@ namespace Hexi
                 if(CampaignMatch.Current.Enemy.Specialty>=0)briefDetail.text+=" · "+CampaignMatch.Current.Enemy.Doctrine;
                 ambush.text="已探明敌阵　"+ShapeNames[(int)input.Enemy.Shape];
                 if(general.Specialty>=0)ambush.text+="\n"+new[]{"留枪正面迎骑，等敌骑撞上枪阵。","让盾队顶住正面，等敌阵露出破绽。","让弓队站定，等敌人离开盾阵掩护。","等前排牵住敌人，再让骑队绕侧。"}[general.Specialty];
+                ambush.fontSize=18;ambush.text=CampaignMatch.Current.Enemy.Bounty+"\n"+general.Bounty;
                 return;
             }
             briefDetail.text="阵法   "+data["Formation"]+"       主将   "+data["Personality"];
@@ -142,8 +172,12 @@ namespace Hexi
             ambush.text=AmbushKnown?"已识破伏兵：后阵尚有一千魏骑待命。":"斥候未探明魏军后阵。";
         }
         void UpdateHud(){
-            if(!started||finished!=null)return;RefreshOrders();RefreshTacticalCues();RefreshSelection();
+            if(!started||finished!=null)return;RefreshTacticalCues();DrawOpening();RefreshSelection();
             clock.text=$"{sim.Tick/60:00} : {sim.Tick%60:00}    "+(sim.Complete?"终局":paused?"暂停":sim.InPursuit?"追捕":"交战");
+            if(sim.InPursuit){
+                clock.text=$"脱逃倒计时 {Mathf.Max(0,sim.PursuitRemaining-slice):0.0} 秒";
+                withdrawLabel.text="收兵";
+            }
             int Total(BattleSide side)=>sim.Squads.Where(s=>s.Side==side&&!s.Routed&&s.Flight==FlightFate.None).Sum(s=>s.Soldiers);
             hanCount.text=Friendly+"　"+Total(BattleSide.Player).ToString("N0");RefreshLiveIntel();
             var stance=sim.CurrentStance(BattleSide.Player);
@@ -153,9 +187,24 @@ namespace Hexi
                 stanceButtons[i].interactable=i!=(int)stance && stance!=Stance.Withdraw &&
                     wait==0 && pending==null && !sim.InPursuit && !sim.Complete;
             speedText.text=PlaybackRate+"×";pauseText.text=paused?"继续":"暂停";zoomText.text=closeView?"全阵":"近观";
-            float rem=focusUntil-visualTime;focus.SetActive(showHighlights && selectedBand==null && rem>0 && visualTime-breakTime>1.15f);
-            if(rem>0){var vp=eye.WorldToViewportPoint(focusPoint);spot.SetVector("_Center",new Vector4(vp.x,vp.y,0,0));spot.SetFloat("_Strength",.66f*Mathf.Clamp01(rem*4));
-                focusText.text=caption+"！";focusText.color=Color.Lerp(C("c96b4e"),C("ffdc80"),Mathf.Clamp01(rem*2));}
+            chaseBar.gameObject.SetActive(sim.InPursuit);
+            if(sim.InPursuit)chaseBar.sizeDelta=new Vector2(290*Mathf.Clamp01((sim.PursuitRemaining-slice)/rules.Opportunities.ChaseTicks),7);
+            for(int i=0;i<2;i++){
+                string id=(i==0?input.Player:input.Enemy).CommanderGuardId;
+                var plate=(RectTransform)standardNames[i].transform.parent;
+                WarBand band=null;
+                bool visible=id!=null && bands.TryGetValue(id,out band) && band.Root.activeSelf && (i==0 || !band.Squad.Concealed);
+                plate.gameObject.SetActive(visible);
+                if(visible)plate.anchoredPosition=LabelPosition(band)+new Vector2(-82,45);
+            }
+            float rem=focusUntil-visualTime;focus.SetActive(rem>0 && (sim.InPursuit || heroStage!=null || showHighlights && selectedBand==null && visualTime-breakTime>1.15f));
+            if(rem>0){var vp=eye.WorldToViewportPoint(focusPoint);var a=heroStage!=null?heroSource:sim.InPursuit?chaser:null;
+                var b=heroStage!=null?heroVictim:sim.InPursuit?fugitive:null;
+                var pa=a!=null?eye.WorldToViewportPoint(a.Position):vp;
+                var pb=b!=null?eye.WorldToViewportPoint(b.Position):vp;
+                spot.SetVector("_Center",new Vector4(pa.x,pa.y,pb.x,pb.y));
+                spot.SetFloat("_Strength",.66f*Mathf.Clamp01(rem*4));
+                focusText.text=caption==""?"":caption+"！";focusText.color=Color.Lerp(C("c96b4e"),C("ffdc80"),Mathf.Clamp01(rem*2));}
         }
         void UpdateLossNotices(){
             lossLayer.gameObject.SetActive(finished==null || replaying);

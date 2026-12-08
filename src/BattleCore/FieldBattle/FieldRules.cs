@@ -26,7 +26,7 @@ namespace WarringStates.BattleCore.FieldBattle
             bool Fraction(decimal value) => value >= 0 && value <= 1;
             bool Stat(decimal value) => value >= 0 && value <= 100;
             bool Nonnegative(params decimal[] values) => values.All(v => v >= 0);
-            if (Opportunities != null && (!Stat(Opportunities.PanicMorale) || Opportunities.PanicCooldown < 1 || Opportunities.ApproachTicks < 1))
+            if (Opportunities != null && (Opportunities.PursuitSpeed<1 || Opportunities.OverrunRatio<=1 || Opportunities.WindowTicks<1 || Opportunities.ChaseTicks<1 || Opportunities.ChaseTicks>8 || !Stat(Opportunities.PanicMorale) || Opportunities.PanicCooldown < 1 || Opportunities.ApproachTicks < 1))
                 throw new ArgumentException("Invalid tactical opportunity rules.");
             var d = Deployment;
             if (string.IsNullOrWhiteSpace(Version) || TickSeconds != 1 || d.Columns != 6 || d.Rows != 4 ||
@@ -81,6 +81,8 @@ namespace WarringStates.BattleCore.FieldBattle
 
     public sealed class OpportunityRules
     {
+        public decimal OverrunRatio=2.5m, PursuitSpeed=2m;
+        public int WindowTicks=3, ChaseTicks=8;
         public decimal PanicMorale;
         public int PanicCooldown, ApproachTicks;
     }

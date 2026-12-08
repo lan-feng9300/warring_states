@@ -43,7 +43,13 @@ namespace WarringStates.CampaignCore
         public int Battles { get; internal set; }
         public string LastBattle { get; internal set; } = "";
         public List<CareerMoment> Milestones { get; } = new List<CareerMoment>();
-        public static int Stars(decimal skill) => skill<20?1:skill<40?2:skill<52?3:skill<65?4:skill<80?5:skill<92?6:7;
+        private static readonly decimal[] StarThresholds={20,40,52,65,80,92};
+        public static decimal? NextStar(decimal skill)
+        {
+            foreach(decimal threshold in StarThresholds)if(skill<threshold)return threshold;
+            return null;
+        }
+        public static int Stars(decimal skill)=>1+StarThresholds.Count(t=>skill>=t);
 
         internal void Remember(string kind,int turn,string detail,bool once=false)
         {

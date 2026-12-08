@@ -11,7 +11,7 @@ namespace Hexi
     // Passed in memory by the campaign; the standalone theatre uses its demonstration fixture.
     public sealed class CampaignForce
     {
-        public string Nation, Commander;
+        public string Nation, Commander, Rank="", Bounty="";
         public int Soldiers, Energy;
         public decimal Training, FormationBonus;
         public int Specialty=-1;
@@ -67,6 +67,8 @@ namespace Hexi
         public uint Seed;
         public CampaignForce Player, Enemy;
         public Func<BattleResultReport,string> Rewards;
+        public Func<BattleResultReport,BattleSide,bool> Promoted;
+        public bool SkipCeremony;
         public BattleResultReport Result {get;private set;}
         public string ReviewKey {get;private set;}
         public bool Settle(BattleResultReport report,string reviewKey=null){

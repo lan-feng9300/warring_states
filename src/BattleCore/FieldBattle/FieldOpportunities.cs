@@ -8,7 +8,13 @@ namespace WarringStates.BattleCore.FieldBattle
         public FieldSquad Actor { get; }
         public FieldSquad Target { get; }
         public string Action { get; }
-        public int Remaining { get; }
+        public int Remaining { get; internal set; }
+        public OpeningKind Kind { get; internal set; }
+        public CommandType Recommended => CommandType.ExploitOpening;
+        public string TargetId => Target.Id;
+        public decimal FocusX => Target.X;
+        public decimal FocusY => Target.Y;
+        public int OpenedAt { get; internal set; }
 
         internal TacticalOpportunity(FieldSquad actor, FieldSquad target, string action, int remaining)
         {
@@ -22,7 +28,32 @@ namespace WarringStates.BattleCore.FieldBattle
     public sealed partial class FieldBattleSimulation
     {
         // Based only on visible positions and preparations. Reading a cue never consumes a roll.
-        public TacticalOpportunity? Opportunity(BattleSide side)
+        private readonly TacticalOpportunity?[] openings=new TacticalOpportunity?[2];
+        private readonly int[] expires=new int[2];
+        public TacticalOpportunity? Opportunity(BattleSide side) => openings[(int)side] is TacticalOpportunity cue && cue.Remaining>0 ? cue : null;
+        private void UpdateOpenings()
+        {
+            foreach(var army in armies)
+            {
+                int i=(int)army.Side;
+                var candidate=FindOpening(army.Side);
+                var old=openings[i];
+                if(candidate==null && old!=null && army.Stance!=Stance.Withdraw && !outcome.HasValue && !old.Actor.Concealed && old.Actor.Active && old.Target.Active && !old.Target.Concealed &&
+                    Tick<expires[i]) candidate=old;
+                if(candidate!=null && (candidate.Actor.NextHighlight>Tick+1 || army.NextLocal>Tick+1 ||
+                    candidate.Actor.Energy<Math.Max(rules.Highlights[(int)candidate.Actor.Unit].MinEnergy,rules.Highlights[(int)candidate.Actor.Unit].Cost) ||
+                    candidate.Actor.Formation<rules.Highlights[(int)candidate.Actor.Unit].MinFormation))candidate=null;
+                if(candidate!=null)
+                {
+                    bool fresh=old==null || old.Actor!=candidate.Actor || old.Target!=candidate.Target || old.Kind!=candidate.Kind;
+                    if(fresh) expires[i]=Tick+rules.Opportunities!.WindowTicks;
+                    candidate.OpenedAt=fresh?Tick:old!.OpenedAt;
+                    candidate.Remaining=expires[i]-Tick;
+                }
+                openings[i]=candidate;
+            }
+        }
+        private TacticalOpportunity? FindOpening(BattleSide side)
         {
             if (!TacticalBattle || outcome.HasValue || Army(side).Stance == Stance.Withdraw) return null;
             TacticalOpportunity? best = null;
@@ -66,7 +97,26 @@ namespace WarringStates.BattleCore.FieldBattle
                 }
                 remaining = Math.Max(remaining, s.NextHighlight - Tick);
                 if (best == null || remaining < best.Remaining)
-                    best = new TacticalOpportunity(s, f, action, remaining);
+                    best = new TacticalOpportunity(s, f, action, remaining) { Kind=s.Unit==UnitType.Spear?OpeningKind.IncomingCharge:
+                        s.Unit==UnitType.Shield?OpeningKind.WeakFront:s.Unit==UnitType.Archer?OpeningKind.ClearShot:OpeningKind.OpenFlank };
+            }
+
+            var enemy=Enemy(side);
+            foreach(var target in enemy.Squads.Where(s=>s.Active && !s.Concealed))
+            {
+                bool isolated=target==enemy.CommanderGuard && !enemy.Squads.Any(s=>s!=target && s.Active && Distance(s,target)<=rules.Deployment.SupportRadius);
+                foreach(var actor in Army(side).Squads.Where(s=>s.Active && !s.Concealed && !s.AwaitingArrival && s!=Army(side).Battery && s.Unit!=UnitType.Spear)
+                    .OrderBy(s=>Distance(s,target)))
+                {
+                    var cost=rules.Highlights[(int)actor.Unit];
+                    if(actor.NextHighlight>Tick+1 || actor.FallingBack || actor.Formation<cost.MinFormation ||
+                        actor.Energy<Math.Max(cost.Cost,cost.MinEnergy))continue;
+                    if(Reach(actor,target)>rules.Units[(int)actor.Unit].Range+ApproachReach(actor,rules.Opportunities!.ApproachTicks))continue;
+                    bool exposed=target.Unit==UnitType.Archer && !Covered(actor,target);
+                    if(!isolated && !exposed && (actor.Unit!=UnitType.Cavalry || Front(target,actor)))continue;
+                    return new TacticalOpportunity(actor,target,isolated?"敌帅脱节，截住帅旗":exposed?"弓阵暴露，直取后列":"侧翼空虚，点击破阵",1)
+                        {Kind=isolated?OpeningKind.IsolatedCommander:exposed?OpeningKind.ExposedArchers:OpeningKind.OpenFlank};
+                }
             }
             return best;
         }

@@ -12,6 +12,8 @@ namespace Hexi
             for(int i=0;i<10;i++)sparks.Add(new Spark{Origin=point+Random.insideUnitCircle*.28f,
                 Velocity=new Vector2(Random.Range(-2.3f,2.3f),Random.Range(.4f,2.9f))});
         }
+        readonly List<(Vector2 from,Vector2 to,float age)> waves=new List<(Vector2,Vector2,float)>();
+        public void Panic(Vector2 from,Vector2 to)=>waves.Add((from,to,0));
         struct Boulder{public Vector2 A,B;public float Age,Flight;}
         struct Fragment{public Vector2 A,V;public float Age;}
         readonly List<Boulder> boulders=new List<Boulder>();
@@ -23,7 +25,7 @@ namespace Hexi
             }
         }
         public void Throw(Vector2 a,Vector2 b,int flight){boulders.Add(new Boulder{A=a,B=b,Flight=flight});}
-        public void Clear(){arrows.Clear();sparks.Clear();fragments.Clear();boulders.Clear();mesh.Clear();}
+        public void Clear(){waves.Clear();arrows.Clear();sparks.Clear();fragments.Clear();boulders.Clear();mesh.Clear();}
         public bool StoneVisible=>boulders.Exists(s=>s.Age<s.Flight);
         void SiegeEffects(float dt){
             for(int i=boulders.Count-1;i>=0;i--){
@@ -117,6 +119,18 @@ namespace Hexi
                 var s=band.Squad;
                 if(s.Side==WarringStates.BattleCore.BattleSide.Player && s.Active && s.DirectedCharge &&
                     s.TargetId!=null && bands.TryGetValue(s.TargetId,out var target))ChargeRoute(band.Position,target.Position,time);
+            }
+            for(int i=waves.Count-1;i>=0;i--){
+                var w=waves[i];w.age+=dt;
+                if(w.age>=1){waves.RemoveAt(i);continue;}
+                waves[i]=w;var center=Vector2.Lerp(w.from,w.to,w.age);
+                var tint=new Color32(195,45,38,(byte)(210*(1-w.age)));
+                float radius=.4f+3*w.age;
+                for(int j=0;j<32;j++){
+                    var a=Circle(j,32);var b=Circle(j+1,32);
+                    Tri(center+a*radius,center+b*radius,center+b*(radius+.18f),tint);
+                    Tri(center+a*radius,center+b*(radius+.18f),center+a*(radius+.18f),tint);
+                }
             }
             SiegeEffects(dt);
             mesh.Clear();mesh.SetVertices(vertices);mesh.SetColors(colors);mesh.SetTriangles(tris,0);mesh.RecalculateBounds();

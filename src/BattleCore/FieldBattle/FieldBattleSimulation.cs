@@ -19,6 +19,17 @@ namespace WarringStates.BattleCore.FieldBattle
         private readonly BattleSide? defender;
         private readonly int defenseTarget;
         private int decisionTick;
+        private bool compressedPursuit;
+        private readonly List<DirectorEvent> director = new List<DirectorEvent>();
+        private readonly List<(decimal x,decimal y)[]> positions = new List<(decimal,decimal)[]>();
+        private void Snapshot() => positions.Add(squads.Select(s=>(s.X,s.Y)).ToArray());
+        private void Direct(DirectorKind kind, FieldSquad source, FieldSquad target, string line,bool cutIn=false,string order="",decimal impact=0)
+        {
+            string commander=Army(source.Side).Commander;
+            var anchor=new ContactFrame(Tick,source.X,source.Y,target.X,target.Y);
+            director.Add(new DirectorEvent(kind,commander,source.Id,target.Id,anchor,
+                FormattableString.Invariant($"开战 {Tick} 秒，{commander}{line}！"),cutIn,order,impact));
+        }
         private BattleOutcome? outcome;
         private string reason = "";
         public int Tick { get; private set; }
@@ -58,6 +69,7 @@ namespace WarringStates.BattleCore.FieldBattle
             cover = input.Woodland.Select(p => p.Freeze(rules.Deployment)).ToArray();
             foreach (var s in squads) RefreshCover(s);
             Squads = Array.AsReadOnly(squads);
+            Snapshot();
         }
 
         private static BattleCommand CopyCommand(BattleCommand c) => new BattleCommand
@@ -96,6 +108,7 @@ namespace WarringStates.BattleCore.FieldBattle
         public BattleTickResult Advance(IReadOnlyList<BattleCommand> commands)
         {
             if (Complete) throw new InvalidOperationException("Battle is complete.");
+            int firstEvent=director.Count;
             Tick++;
             events.Clear();
             LastImpacts = Array.Empty<FieldImpact>();
@@ -134,8 +147,10 @@ namespace WarringStates.BattleCore.FieldBattle
                 ApplyPanic();
                 DetermineOutcome();
             }
+            Snapshot();
+            UpdateOpenings();
             TraceState("结算后");
-            return new BattleTickResult { Tick = Tick, Outcome = outcome, IsComplete = Complete, Events = events.Select(CopyEvent).ToArray() };
+            return new BattleTickResult { Tick = Tick, Outcome = outcome, IsComplete = Complete, DirectorEvents=director.Skip(firstEvent).ToArray(), Events = events.Select(CopyEvent).ToArray() };
         }
 
         private FieldArmy Army(BattleSide side) => armies[(int)side];
@@ -192,6 +207,7 @@ namespace WarringStates.BattleCore.FieldBattle
                 decimal lost = Math.Min(ally.Morale, rules.Opportunities!.PanicMorale);
                 ally.Morale -= lost;
                 ally.NextPanic = Tick + rules.Opportunities.PanicCooldown;
+                Direct(DirectorKind.DominoRout,source,ally,"阵中惊呼四起，邻阵随之动摇");
                 Log("Panic", source, ally, "附近友军溃败").MoraleDelta = -lost;
             }
         }
@@ -210,14 +226,25 @@ namespace WarringStates.BattleCore.FieldBattle
                 }
                 army.CollapseTicks = army.Organized <= army.Initial * rules.End.CollapseFraction ? army.CollapseTicks + 1 : 0;
             }
-            bool Lost(FieldArmy a) => a.Stance==Stance.Withdraw || a.CollapseTicks >= rules.End.CollapseHold || a.Squads.All(s => s.Flight == FlightFate.Escaped || s.Soldiers == 0);
+            bool Overrun(FieldArmy a) => TacticalBattle && (a.Organized==0 ||
+                (a.CommanderGuard?.Routed==true || a.CollapseTicks>0) && Enemy(a.Side).Organized>=rules.Opportunities!.OverrunRatio*a.Organized);
+            bool Lost(FieldArmy a) => Overrun(a) || a.Stance==Stance.Withdraw || a.CollapseTicks >= rules.End.CollapseHold || a.Squads.All(s => s.Flight == FlightFate.Escaped || s.Soldiers == 0);
             bool left = Lost(armies[0]), right = Lost(armies[1]);
             bool held=!left && !right && defender.HasValue && Tick>=defenseTarget;
             if (!left && !right && !held && Tick < rules.End.Timeout) return;
             outcome = held ? (defender==BattleSide.Player ? BattleOutcome.PlayerVictory : BattleOutcome.EnemyVictory) : left == right ? BattleOutcome.Draw : left ? BattleOutcome.EnemyVictory : BattleOutcome.PlayerVictory;
+            compressedPursuit=outcome!=BattleOutcome.Draw && Overrun(Enemy(Winner()));
             decisionTick = Tick;
             reason = held ? "守方坚持至目标时刻" : left && right ? "双方同时失格" : !left && !right ? "野战到时" : armies.Any(a=>a.Stance==Stance.Withdraw) ? "全军撤退" : "组织兵力崩溃或全军离场";
             Complete = outcome == BattleOutcome.Draw || rules.End.PursuitLimit == 0 || !Fugitives().Any();
+            if (InPursuit && TacticalBattle && ExposedCommander(Winner()) is FieldSquad guard)
+            {
+                var lead=Pursuers().OrderBy(s=>Distance(s,guard)/rules.Units[(int)s.Unit].Speed).FirstOrDefault();
+                if(lead!=null){
+                    if(compressedPursuit){lead.PursuitTarget=guard;lead.PursuitFrom=Tick+1;}
+                    Direct(DirectorKind.Encirclement,lead,guard,"挥旗合围，直追敌帅");
+                }
+            }
             if (Complete && outcome != BattleOutcome.Draw) FinishFlight();
         }
 

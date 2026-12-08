@@ -13,7 +13,7 @@ namespace Hexi
     {
         WarBand selectedBand, markedBand;
         RectTransform pickSurface, selectionBar, sightLine;
-        Text selectionTitle, selectionDetail, selectionState, actorTag, targetTag, selectionClock, receipt;
+        Text selectionDetail, actorTag, targetTag, receipt;
         Button attackButton, holdButton, fallBackButton;
         bool slowSelection=true,volleySelection;
         bool KeepVolley=>volleySelection && markedBand!=null && selectedBand.Squad.TargetId==markedBand.Squad.Id;
@@ -47,18 +47,12 @@ namespace Hexi
             sightLine.pivot=new Vector2(0,.5f);
             actorTag=Marker("我军",C("224a43"));
             targetTag=Marker("目标",C("863e30"));
-            selectionBar=Panel("战场指挥",parent,24,0,790,116,C("24352e"));
-            selectionBar.anchorMin=selectionBar.anchorMax=Vector2.zero;
-            selectionBar.anchoredPosition=new Vector2(24,208);
-            selectionBar.GetComponent<Image>().raycastTarget=true;
-            selectionTitle=Label(selectionBar,"",16,4,505,32,21,C("f4e5c4"),true);
-            selectionDetail=Label(selectionBar,"",16,37,756,28,18,C("e2c995"));
-            selectionClock=Button(selectionBar,"选队慢速",520,6,152,34,()=>{slowSelection=!slowSelection;RefreshSelection();});
-            Button(selectionBar,"取消",686,6,88,34,ClearSelection);
-            holdButton=ActionButton("就地坚守",16,CommandType.Hold);
-            attackButton=ActionButton("突击目标",193,CommandType.Charge);
-            fallBackButton=ActionButton("回撤",370,CommandType.FallBack);
-            selectionState=Label(selectionBar,"",548,70,222,36,18,C("efdeb5"));
+            selectionBar=Place("阵前快捷令",parent,0,0,216,88);
+            holdButton=ActionButton("坚守",0,CommandType.Hold);
+            attackButton=ActionButton("突击目标",73,CommandType.Charge);
+            fallBackButton=ActionButton("回撤",146,CommandType.FallBack);
+            selectionDetail=Label(selectionBar,"",0,39,240,25,15,C("fff1cd"));
+            selectionDetail.gameObject.AddComponent<Outline>();
             var r=Panel("指挥回执",parent,24,0,690,38,C("28332e"));
             r.anchorMin=r.anchorMax=Vector2.zero;r.anchoredPosition=new Vector2(24,128);
             receipt=Label(r,"点己方编队开始指挥",12,0,666,38,19,C("f2dcac"));
@@ -72,7 +66,7 @@ namespace Hexi
         }
 
         Button ActionButton(string title,int x,CommandType type){
-            return Button(selectionBar,title,x,70,161,36,()=>SendSelection(type),type==CommandType.Charge)
+            return Button(selectionBar,title,x,0,70,36,()=>SendSelection(type),type==CommandType.Charge)
                 .GetComponentInParent<Button>();
         }
 
@@ -80,7 +74,7 @@ namespace Hexi
             (sim.InPursuit ? sim.ExposedCommander(BattleSide.Player)==s : s.Active);
 
         void PickFormation(Vector2 screen){
-            if(!started || replaying || sim.Complete || pending!=null || (orderPanel!=null && orderPanel.gameObject.activeSelf))return;
+            if(!started || replaying || sim.Complete || pending!=null)return;
             var point=(Vector2)eye.ScreenToWorldPoint(new Vector3(screen.x,screen.y,-eye.transform.position.z));
             WarBand nearest=null;
             float best=1;
@@ -92,7 +86,7 @@ namespace Hexi
                 float distance=delta.x*delta.x/(radius*radius)+delta.y*delta.y/((radius+.65f)*(radius+.65f));
                 if(distance<best){nearest=band;best=distance;}
             }
-            if(nearest==null){ClearSelection();return;}
+            if(nearest==null){ResetWithdraw();ClearSelection();return;}
             if(nearest.Squad.Side==BattleSide.Player){
                 if(nearest.Squad.Id==input.Player.BatteryCrewId){
                     ClearSelection();receipt.text="固定砲位自行选敌与装填";return;
@@ -148,14 +142,10 @@ namespace Hexi
                 sightLine.localRotation=Quaternion.Euler(0,0,Mathf.Atan2(delta.y,delta.x)*Mathf.Rad2Deg);
             }
             int wait=Math.Max(0,sim.LocalReadyAt(BattleSide.Player)-sim.Tick-1);
-            selectionClock.text=slowSelection?"选队慢速  ·  开":"选队慢速  ·  关";
-            selectionTitle.text=$"{FormationName(s.Id)}　{s.Soldiers} 人　士气 {s.Morale:0}　阵型 {s.Formation:0}　精力 {s.Energy:0}";
-            selectionState.text="当前 · "+sim.DescribeAction(s,FormationName);
-            string hint=markedBand==null?"点选敌阵预览突击":sim.InPursuit?"帅旗撤退，追兵需实际赶到":
-                sim.DescribeContact(s,markedBand.Squad);
-            selectionDetail.text=(markedBand==null?"":FormationName(markedBand.Squad.Id)+"　")+hint+
-                (wait>0?$"　·　局部令冷却 {wait} 秒":"　·　可下令");
-            if(KeepVolley)selectionDetail.text="已瞄准"+FormationName(markedBand.Squad.Id)+"　·　保持无需发令，也可点其他敌队改令";
+            var near=LabelPosition(selectedBand);
+            selectionBar.anchoredPosition=new Vector2(Mathf.Clamp(near.x-108,8,pickSurface.rect.width-224),
+                Mathf.Clamp(near.y-70,160-pickSurface.rect.height,-100));
+            selectionDetail.text=wait>0?$"军令冷却 {wait} 秒":markedBand==null?"点击敌阵指定目标":FormationName(markedBand.Squad.Id);
             attackButton.GetComponentInChildren<Text>().text=KeepVolley?"保持瞄准":volleySelection?"改点突击":"突击目标";
             holdButton.interactable=fallBackButton.interactable=wait==0 && !sim.InPursuit && pending==null;
             attackButton.interactable=KeepVolley || (wait==0 && markedBand!=null && pending==null);
@@ -183,7 +173,7 @@ namespace Hexi
                 if(response!=null){
                     var subject=pending.SquadId==null?"全军":FormationName(pending.SquadId);
                     string action=pending.Type switch {
-                        CommandType.Charge=>sim.InPursuit?"追捕":"突击", CommandType.Hold=>"坚守",CommandType.FallBack=>"回撤",
+                        CommandType.ExploitOpening=>"乘隙出击", CommandType.Charge=>sim.InPursuit?"追捕":"突击", CommandType.Hold=>"坚守",CommandType.FallBack=>"回撤",
                         CommandType.DeployReserve=>"增援",CommandType.EnterWoodland=>"入林",CommandType.Feint=>"疑兵",
                         CommandType.Rally=>"击鼓",CommandType.Breakthrough=>"破阵",CommandType.EndPursuit=>"收兵",
                         _=>pending.Stance switch {Stance.Assault=>"强攻",Stance.Flank=>"侧翼包抄",Stance.Withdraw=>"撤退",_=>"稳守"}

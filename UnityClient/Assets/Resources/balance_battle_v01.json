@@ -1,6 +1,6 @@
 {
   "version": "field-gate2-v1",
-  "opportunities": { "panicMorale": 10, "panicCooldown": 8, "approachTicks": 3 },
+  "opportunities": { "panicMorale": 10, "panicCooldown": 8, "approachTicks": 3, "windowTicks": 3, "chaseTicks": 8, "overrunRatio": 2.5, "pursuitSpeed": 2 },
   "tickSeconds": 1,
   "tactics": {
     "arrowAttack": 1.20, "arrowExposedLoss": 1.35, "wingAttack": 1.15,

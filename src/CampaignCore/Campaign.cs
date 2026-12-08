@@ -6,6 +6,18 @@ namespace WarringStates.CampaignCore
 {
     public sealed partial class Campaign
     {
+        public string BreakthroughPreview(General general)
+        {
+            int stars=General.Stars(general.Skill);
+            var next=General.NextStar(general.Skill);
+            if(!next.HasValue || next.Value>general.Potential)return general.Name+"已达潜力星阶";
+            decimal gap=next.Value-general.Skill;
+            var rate=config.FieldCourt.RatingGrowth;
+            if(rate<=0 || gap>10*rate+config.FieldCourt.SpecialtyGrowth)
+                return $"{general.Name}距 {stars+1} 星还差 {gap:0.##} 统军";
+            decimal score=Math.Max(0,gap-config.FieldCourt.SpecialtyGrowth)/rate;
+            return $"{general.Name}专长建功并获 {decimal.Ceiling(score*100)/100:0.##} 分可升 {stars+1} 星";
+        }
         private readonly CampaignConfig config;
         private Rules R => config.Rules;
         private readonly Dictionary<string, int> truces = new Dictionary<string, int>();

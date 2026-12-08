@@ -47,7 +47,51 @@ namespace WarringStates.BattleCore.FieldBattle
         public int DecisionTick, ElapsedTicks;
         public BattleOutcome Outcome;
         public ArmyReport[] Armies = Array.Empty<ArmyReport>();
+        public HighlightClip[] Clips = Array.Empty<HighlightClip>();
         public BattleEvent[] Timeline = Array.Empty<BattleEvent>();
+    }
+
+    public enum DirectorKind { CavalryBreach, SpearCounter, HeavyAdvance, ArrowStorm, DominoRout, Encirclement, CommanderCapture, StoneStrike, CavalryContact, ChargeBlocked, GuardRout }
+    public enum OpeningKind { OpenFlank, ExposedArchers, IsolatedCommander, IncomingCharge, WeakFront, ClearShot }
+
+    public sealed class ContactFrame
+    {
+        public int Tick { get; }
+        public decimal SourceX { get; }
+        public decimal SourceY { get; }
+        public decimal TargetX { get; }
+        public decimal TargetY { get; }
+        public ContactFrame(int tick,decimal sourceX,decimal sourceY,decimal targetX,decimal targetY)
+        {
+            Tick=tick; SourceX=sourceX; SourceY=sourceY; TargetX=targetX; TargetY=targetY;
+        }
+    }
+
+    public sealed class DirectorEvent
+    {
+        public DirectorKind Kind { get; }
+        public string CommentaryKey => Kind.ToString();
+        public string CommanderId { get; }
+        public string SourceId { get; }
+        public string TargetId { get; }
+        public bool CutIn { get; }
+        public ContactFrame Anchor { get; }
+        public string Caption { get; }
+        public string CommandId { get; }
+        public decimal Impact { get; }
+        public DirectorEvent(DirectorKind kind,string commanderId,string sourceId,string targetId,
+            ContactFrame anchor,string caption,bool cutIn,string commandId,decimal impact)
+        {
+            Kind=kind; CommanderId=commanderId; SourceId=sourceId; TargetId=targetId;
+            Anchor=anchor; Caption=caption; CutIn=cutIn; CommandId=commandId; Impact=impact;
+        }
+    }
+
+    public sealed class HighlightClip
+    {
+        public DirectorEvent Event { get; }
+        public ContactFrame[] Frames { get; }
+        public HighlightClip(DirectorEvent @event,ContactFrame[] frames){Event=@event;Frames=frames;}
     }
 
     public sealed class ArmyReport

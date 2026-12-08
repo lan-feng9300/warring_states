@@ -109,13 +109,10 @@ namespace Hexi
             TapBand(archer);
             Check(selectedBand==archer && CommandSpeed==.2f && paused,"select formation under pause");
             yield return new WaitForEndOfFrame();
-            Click(selectionClock.GetComponentInParent<Button>());
-            Check(CommandSpeed==speed && paused,"selection speed switch overrides pause");
-            Click(selectionClock.GetComponentInParent<Button>());
             Press(hud.transform,"高光特写 · 开");
             Check(!showHighlights,"highlight setting ignored");
             Press(hud.transform,"高光特写 · 关");
-            Press(selectionBar,"取消");
+            ClearSelection();
             Check(selectedBand==null && pending==null && orders.Count==0 && CommandSpeed==speed,"cancel spent an order");
             TapBand(archer);
             Press(hud.transform,"敌军战况");
@@ -126,7 +123,7 @@ namespace Hexi
             TapBand(enemy);
             Check(selectedBand==archer && markedBand==enemy && attackButton.interactable,"select visible enemy");
             Check(actorTag.text.Contains("韩弓一队") && targetTag.text.Contains("郑骑一队") &&
-                FormationName("H5")=="韩弓二队" && selectionTitle.text.Contains("韩弓一队"),"formation names on field");
+                FormationName("H5")=="韩弓二队","formation names on field");
             yield return new WaitForEndOfFrame();
             var dir=Environment.GetEnvironmentVariable("CAMPAIGN_SCREENSHOTS");
             if(!string.IsNullOrEmpty(dir)){
@@ -160,12 +157,10 @@ namespace Hexi
         }
 
         IEnumerator TrialTargetOrder(string actor,string target){
-            Press(hud.transform,"打开军令");yield return new WaitForEndOfFrame();
-            var ours=Own();var foes=OrderTargets();
-            for(int i=0;i<ours.Length && ours[actorIndex%ours.Length].Id!=actor;i++)Click(actorLabel.GetComponentInParent<Button>());
-            for(int i=0;i<foes.Length && foes[enemyIndex%foes.Length].Id!=target;i++)Click(enemyLabel.GetComponentInParent<Button>());
-            SaveFieldShot(sim.InPursuit?"追捕军令":"临阵军令");
-            Press(orderPanel,sim.InPursuit?"追击帅旗":"突击目标");
+            TapBand(bands[actor]);TapBand(bands[target]);
+            yield return null;
+            SaveFieldShot(sim.InPursuit?"追捕军令":"阵前军令");
+            Press(selectionBar,"突击目标");
             Check(pending?.SquadId==actor && pending.TargetSquadId==target,"capture trial lost target");
         }
 
@@ -201,6 +196,38 @@ namespace Hexi
             }
             Press(deploymentPanel,"鸣鼓开战");
             Check(!intelPanel.gameObject.activeSelf && weiCount.text.Contains("可见"),"opening intelligence blocks battlefield");
+            if(Environment.GetCommandLineArgs().Contains("--shangcai-film")){
+                var timer=System.Diagnostics.Stopwatch.StartNew();
+                speed=12;keyMoments=false;
+                bool shortChase=Environment.GetCommandLineArgs().Contains("--shangcai-capture");
+                if(shortChase){yield return new WaitForEndOfFrame();Press(hud.transform,"包抄");}
+                int chaseStart=-1;
+                var clicked=false;bool cut=false,seen=false,chase=false;
+                while(finished==null){
+                    if(!clicked && friendlyWindow!=null && pending==null){
+                        SaveFieldShot("02-opening");Click(strikeButton.GetComponentInParent<Button>());clicked=true;
+                    }
+                    if(!cut && heroStage!=null && heroAge>.16f){SaveFieldShot("03-hero");cut=true;}
+                    if(sim.InPursuit && !chase){SaveFieldShot("04-pursuit");chase=true;chaseStart=sim.Tick;
+                        if(sim.ExposedCommander(WarringStates.BattleCore.BattleSide.Player)!=null)Click(strikeButton.GetComponentInParent<Button>());
+                    }
+                    if(shortChase && chaseStart>=0 && sim.Tick==chaseStart+4 && pending==null)Press(hud.transform,"收兵");
+                    yield return null;
+                }
+                yield return new WaitForSecondsRealtime(1);
+                SaveFieldShot("05-mvp");
+                var report=sim.Report();
+                Debug.Log($"SHANGCAI_FIELD battle={input.BattleId} seed={input.Seed} decision={report.DecisionTick} ticks={sim.Tick} wall={timer.Elapsed.TotalSeconds:F2} cue={clicked} cut={cut} chase={chase} highlights="+
+                    string.Join(",",report.Clips.GroupBy(c=>c.Event.Kind).Select(g=>g.Key+"="+g.Count()))+" guard="+report.Armies[1].CommanderFlight);
+                Press(resultSheet,"战报与集锦");
+                if(film.Count>0){
+                    Press(resultSheet,"查看集锦");yield return new WaitForSecondsRealtime(2.2f);
+                    SaveFieldShot("06-replay");Press(replayStrip,"返回战报");seen=true;yield return new WaitForEndOfFrame();
+                }
+                Check(seen && clicked && cut,"director verification");
+                if(shortChase)Check(report.Armies[1].CommanderFlight==FlightFate.Captured,"Cai commander capture");
+                Press(resultSheet,"结算并返回地图");yield break;
+            }
             if(Environment.GetCommandLineArgs().Contains("--gate4-smoke")){
                 yield return new WaitForEndOfFrame();
                 TogglePause();Press(hud.transform,"强攻");
@@ -211,21 +238,18 @@ namespace Hexi
                     if(sim.InPursuit && pursuitStart<0)pursuitStart=sim.Tick;
                     if(captureTrial && sim.Tick==12)yield return TrialTargetOrder("H6","W2");
                     else if(captureTrial && sim.InPursuit && sim.Tick==pursuitStart+3){
-                        Press(hud.transform,"打开军令");yield return new WaitForEndOfFrame();
-                        Press(orderPanel,"结束追捕");
+                        Press(hud.transform,"收兵");
                     }else if(captureTrial && guard!=null && !pursued && pending==null){
                         yield return TrialTargetOrder("H6",guard.Id);pursued=true;
                     }else if(!captureTrial && !pursued && guard!=null && pending==null){
                         OpenTacticalCue(false);
-                        if(orderPanel!=null && orderPanel.gameObject.activeSelf){
-                            yield return new WaitForEndOfFrame();
-                            Press(orderPanel,sim.InPursuit?"追击帅旗":"突击目标");pursued=pending!=null;
-                        }
+                        pursued=pending!=null;
                     }
                     Advance();StepVisuals(1,1);UpdateHud();
                     yield return null;
                 }
                 yield return new WaitForEndOfFrame();
+                Press(resultSheet,"战报与集锦");
                 string reward=CampaignMatch.Current.Rewards(sim.Report());
                 var visible=string.Join("\n",resultSheet.GetComponentsInChildren<Text>().Select(t=>t.text));
                 Check(reward.Split('\n').All(line=>visible.Contains(line)),"career reward absent from report");
@@ -237,7 +261,7 @@ namespace Hexi
                 }
                 var match=CampaignMatch.Current;
                 if(captureTrial){
-                    Check(film[clip].Title=="帅旗被俘" && film[clip].Subject==match.Enemy.Commander,"missing commander highlight");
+                    Check(film[clip].Title=="帅旗被俘" && film[clip].Victim==input.Enemy.CommanderGuardId,"missing commander highlight");
                     var before=JsonConvert.SerializeObject(sim.Report());
                     Press(resultSheet,"查看集锦");
                     yield return new WaitForSecondsRealtime(2.8f);
@@ -268,23 +292,12 @@ namespace Hexi
                     Destroy(frame);
                 }
                 var opportunity=friendlyWindow;
-                Check(opportunity.Actor.Unit==WarringStates.BattleCore.UnitType.Archer &&
-                    friendlyCue.text.Contains(FormationName(opportunity.Actor.Id)+" → "+FormationName(opportunity.Target.Id)) &&
-                    friendlyCue.text.Contains("自行齐射"),"ordinary volley cue");
-                var ready=sim.LocalReadyAt(WarringStates.BattleCore.BattleSide.Player);
-                Click(friendlyCue.GetComponentInParent<Button>());
-                yield return new WaitForEndOfFrame();
-                Check(KeepVolley && selectedBand.Squad==opportunity.Actor && markedBand.Squad==opportunity.Target,
-                    "volley cue lost current aim");
+                Check(opportunity.Remaining>0 && friendlyCue.text.Contains(FormationName(opportunity.TargetId)),"live opening target");
                 if(Environment.GetCommandLineArgs().Contains("--keep-aim")){
-                    Press(selectionBar,"保持瞄准");
-                    Check(pending==null && orders.Count==0 && sim.LocalReadyAt(WarringStates.BattleCore.BattleSide.Player)==ready,
-                        "passive volley spent an order");
+                    Check(pending==null && orders.Count==0,"passive opening spent an order");
                 }else{
-                    TapBand(bands["W1"]);
-                    Check(!KeepVolley && markedBand.Squad.Id=="W1","new target selection");
-                    Press(selectionBar,"改点突击");
-                    Check(pending?.TargetSquadId=="W1","retarget order");
+                    Click(friendlyCue.GetComponentInParent<Button>());
+                    Check(pending?.Type==opportunity.Recommended && pending.TargetSquadId==opportunity.TargetId,"one-touch opportunity");
                 }
                 Advance();UpdateHud();
                 Debug.Log($"GATE2_CUE {opportunity.Actor.Id} → {opportunity.Target.Id} {opportunity.Action} orders={orders.Count}");
@@ -292,7 +305,7 @@ namespace Hexi
             }
             if(Environment.GetCommandLineArgs().Contains("--gate1-smoke")){
                 yield return new WaitForEndOfFrame();
-                Check(stanceStatus.text.Contains("稳守") && (orderPanel==null || !orderPanel.gameObject.activeSelf),"default stance on HUD");
+                Check(stanceStatus.text.Contains("稳守") && strikeButton.isActiveAndEnabled,"default stance on HUD");
                 Press(hud.transform,"强攻");
                 Check(pending?.Stance==WarringStates.BattleCore.Stance.Assault,"HUD did not queue assault");
             }
@@ -308,10 +321,9 @@ namespace Hexi
                 if(Environment.GetCommandLineArgs().Contains("--gate1-smoke") && rate==.5f){
                     Check(stanceStatus.text.Contains("强攻") && stanceStatus.text.Contains("冷却") &&
                         !stanceButtons[0].interactable,"accepted stance or cooldown missing from HUD");
-                    Press(hud.transform,"打开军令");yield return new WaitForEndOfFrame();
-                    Press(orderPanel,"更多军令");yield return new WaitForEndOfFrame();Press(orderPanel,"全军撤退");
+                    Press(hud.transform,"撤退");
                     Check(withdrawLabel.text=="确认撤退" && pending==null,"first retreat click sent an order");
-                    Press(orderPanel,"收起");
+                    ResetWithdraw();
                     Debug.Log("HUD_STANCE 稳守 → 强攻；冷却生效；撤退首次点击未发令");
                 }
                 var reference=new FieldBattleSimulation(rules,input);
@@ -339,6 +351,7 @@ namespace Hexi
                 System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir,"field-result.png"),shot.EncodeToPNG());Destroy(shot);
             }
             Debug.Log($"CAMPAIGN_FIELD id={input.BattleId} player={input.Player.CommanderId} enemy={input.Enemy.CommanderId} outcome={sim.Report().Outcome}");
+            Press(resultSheet,"战报与集锦");
             if(Environment.GetCommandLineArgs().Contains("--gate3-smoke")){
                 var history=resultSheet.GetComponentsInChildren<Button>().Single(b=>b.GetComponentInChildren<Text>().text.StartsWith("军令回看"));
                 var label=history.GetComponentInChildren<Text>();
@@ -347,19 +360,11 @@ namespace Hexi
                 Check(label.text.Contains("强攻") && label.text.Contains("已领命"),"result lost stance order");
                 Debug.Log("GATE3_HISTORY "+label.text);
             }
-            if(Environment.GetCommandLineArgs().Contains("--gate3-smoke") || Environment.GetCommandLineArgs().Contains("--gate2-smoke")){
+            if(Environment.GetCommandLineArgs().Contains("--gate2-smoke")){
                 bool keep=Environment.GetCommandLineArgs().Contains("--keep-aim");
-                var redirected=commandHistory.FirstOrDefault(item=>item.Order.TargetSquadId=="W1");
-                if(redirected!=null){
-                    Check(redirected.Message.Contains("实际命中 郑骑二队"),"retarget did not hit requested target");
-                }else{
-                    var volley=film.First(m=>m.Title=="万箭齐发" && m.Comment.Contains("韩弓一队"));
-                    Check(volley.Tick==4 && !volley.Directed && volley.Comment.Contains("自行齐射") &&
-                        volley.Comment.Contains("郑骑一队"),"automatic volley attributed to player");
-                    Check(!keep || orders.All(o=>o.Type!=WarringStates.BattleCore.CommandType.Charge),"keep generated an order");
-                    Debug.Log("GATE3_VOLLEY "+volley.Comment);
-                }
-                if(redirected!=null)Debug.Log("GATE3_RETARGET "+redirected.Message);
+                var claims=orders.Where(o=>o.Type==WarringStates.BattleCore.CommandType.ExploitOpening).ToArray();
+                Check(keep?claims.Length==0:claims.Length==1 && sim.Report().Clips.Any(c=>c.Event.CommandId==claims[0].Id),
+                    "opening attribution disagrees with actual input");
             }
             Press(resultSheet,"结算并返回地图");
         }
@@ -404,8 +409,7 @@ namespace Hexi
             Press(intelPanel,"收起");Check(!intelPanel.gameObject.activeSelf,"collapse intelligence");
             Press(hud.transform,"敌军战况");Check(intelPanel.gameObject.activeInHierarchy,"reopen intelligence");
             Press(hud.transform,"敌军战况");
-            Press(hud.transform,"打开军令");yield return new WaitForEndOfFrame();yield return Capture("12-骑兵军令");
-            Press(orderPanel,"更多军令");yield return new WaitForEndOfFrame();Press(orderPanel,"骑兵冲锋");
+            yield return TrialTargetOrder("H6","W2");
             Check(pending!=null && pending.Type==WarringStates.BattleCore.CommandType.Charge && bands[pending.SquadId].Squad.Unit==WarringStates.BattleCore.UnitType.Cavalry &&
                 bands[pending.TargetSquadId].Squad.Unit==WarringStates.BattleCore.UnitType.Archer,"dispatch a cavalry charge from infantry selection");
             bool siege=false,arrowLoss=false,stoneLoss=false,chargeShot=false;speed=2;
@@ -426,7 +430,7 @@ namespace Hexi
                 if(chargeShot&&shotFight&&shotHighlight&&siege&&arrowLoss&&stoneLoss)speed=16;
             }
             Check(arrowLoss && stoneLoss,"both weapons produced visible casualties");
-            Check(film.Any(m=>m.Title=="骑兵冲阵" && m.Comment.Contains(FormationName("H6"))),"player cavalry reached contact");
+            Check(film.Any(m=>m.Title=="骑兵冲阵" && m.TrackedSquad=="H6"),"player cavalry reached contact");
             Check(chargeShot && orders.Count==1,"visible gallop and recorded cavalry order");
             yield return Capture("06-战后军报");
             Check(film.Count>0 && featured.Length>0,"record highlights");

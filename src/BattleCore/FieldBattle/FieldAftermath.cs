@@ -6,6 +6,15 @@ namespace WarringStates.BattleCore.FieldBattle
 {
     public sealed partial class FieldBattleSimulation
     {
+        private int PursuitLimit => TacticalBattle ? Math.Min(rules.Opportunities!.ChaseTicks,rules.End.PursuitLimit) : rules.End.PursuitLimit;
+        public int PursuitRemaining => InPursuit ? PursuitLimit-(Tick-decisionTick) : 0;
+        private HighlightClip MakeClip(DirectorEvent e)
+        {
+            int a=Array.FindIndex(squads,s=>s.Id==e.SourceId), b=Array.FindIndex(squads,s=>s.Id==e.TargetId);
+            int start=Math.Max(0,e.Anchor.Tick-2), end=Math.Min(Tick,e.Anchor.Tick+2);
+            return new HighlightClip(e,Enumerable.Range(start,end-start+1)
+                .Select(t=>new ContactFrame(t,positions[t][a].x,positions[t][a].y,positions[t][b].x,positions[t][b].y)).ToArray());
+        }
         private BattleSide Winner() => outcome == BattleOutcome.PlayerVictory ? BattleSide.Player : BattleSide.Enemy;
         private IEnumerable<FieldSquad> Fugitives() => Enemy(Winner()).Squads.Where(s => s.Soldiers > 0 && s.Flight == FlightFate.None);
         private int Lane(decimal x) => Math.Min(2, (int)(x * 3 / Width));
@@ -53,13 +62,14 @@ namespace WarringStates.BattleCore.FieldBattle
             if (losers.Length == 0) { Complete = true; return; }
             var exitY = Home(losers[0]);
             // Foot formations cover their channel. Cavalry close on the nearest fleeing formation.
+            var pace=TacticalBattle && compressedPursuit ? rules.Opportunities!.PursuitSpeed : 1m;
             var next = winners.Select(s =>
             {
                 var marked = s.PursuitTarget;
                 if (marked != null && Tick >= s.PursuitFrom && marked.Flight == FlightFate.None && marked.Soldiers > 0)
-                    return Towards(s, marked.X, marked.Y, rules.Units[(int)s.Unit].Speed);
+                    return Towards(s, marked.X, marked.Y, pace*rules.Units[(int)s.Unit].Speed);
                 var target = losers.OrderBy(f => Distance(s, f)).First();
-                var speed = rules.Units[(int)s.Unit].Speed;
+                var speed = pace*rules.Units[(int)s.Unit].Speed;
                 return s.Unit == UnitType.Cavalry ? Towards(s, target.X, target.Y, speed) :
                     Towards(s, GateX(Lane(s.X)), exitY, speed);
             }).ToArray();
@@ -81,12 +91,20 @@ namespace WarringStates.BattleCore.FieldBattle
                 f.Controlled = gates.All(g => g) && contact ? f.Controlled + 1 : 0;
                 if (f.Controlled >= rules.End.ControlHold)
                 {
-                    f.Flight = FlightFate.Captured;
+                    CaptureFugitive(f,winners);
                     Log("Enclosed", null, f, "三路封锁并连续接触");
                 }
             }
-            if (Tick - decisionTick >= rules.End.PursuitLimit) FinishFlight();
+            if (Tick - decisionTick >= PursuitLimit) FinishFlight();
             Complete = !Fugitives().Any();
+        }
+
+        private void CaptureFugitive(FieldSquad f,FieldSquad[] winners)
+        {
+            f.Flight=FlightFate.Captured;
+            if(f!=Army(f.Side).CommanderGuard)return;
+            var captor=winners.OrderBy(s=>Distance(s,f)).First();
+            Direct(DirectorKind.CommanderCapture,captor,f,"合围截下"+Army(f.Side).Commander+"的帅旗");
         }
 
         private void FinishFlight()
@@ -97,7 +115,7 @@ namespace WarringStates.BattleCore.FieldBattle
                 bool contact = winners.Any(s => Distance(s, f) <= rules.End.ContactRadius);
                 bool enclosed = Gates(winners, Home(f)).All(g => g);
                 if (contact && random.NextFraction() < rules.End.ContactCapture){
-                    f.Flight = FlightFate.Captured;
+                    CaptureFugitive(f,winners);
                     Log("Capture",null,f,"追捕结束时近距控制");
                 }
                 else
@@ -116,6 +134,7 @@ namespace WarringStates.BattleCore.FieldBattle
             return new BattleResultReport { BattleId = battleId, RulesVersion = rules.Version, Seed = seed,
                 FinalRandomState = random.State, Outcome = outcome.Value, Reason = reason,
                 DecisionTick = decisionTick, ElapsedTicks = Tick, Armies = armies.Select(ReportArmy).ToArray(),
+                Clips=director.Select(MakeClip).ToArray(),
                 Timeline = highlights.OrderBy(e => e.MoraleDelta + e.FormationDelta).Take(3).OrderBy(e => e.Tick).Select(CopyEvent).ToArray() };
         }
 

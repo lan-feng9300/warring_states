@@ -141,7 +141,10 @@ internal static class GateOne
         input.Commands=input.Commands.Concat(footer["orders"]!.ToObject<BattleCommand[]>()!).ToArray();
         var replay=FieldBattleSimulation.Delegate(rules,input);
         var expected=footer["report"]!.ToObject<BattleResultReport>()!;
-        bool equal=Encode(replay)==Encode(expected);
+        // Unity and .NET can preserve different decimal scales for the same position.
+        var actualTree=JsonConvert.DeserializeObject<JObject>(Encode(replay),settings);
+        var expectedTree=JsonConvert.DeserializeObject<JObject>(Encode(expected),settings);
+        bool equal=JToken.DeepEquals(actualTree,expectedTree);
         Console.WriteLine($"{replay.BattleId} {replay.Outcome} {replay.ElapsedTicks} ticks; report match = {equal}");
         return equal?0:1;
     }

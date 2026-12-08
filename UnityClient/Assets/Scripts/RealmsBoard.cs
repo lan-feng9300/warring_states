@@ -8,6 +8,20 @@ using WarringStates.CampaignCore;
 
 public sealed partial class CampaignBoard
 {
+    string conquestCity,conquestSeal;
+    IEnumerator FocusConquest(RectTransform layer,Vector2 point,RectTransform stamp,RealmWash wash){
+        var anchor=new Vector2(point.x,-point.y);
+        var baseline=layer.anchoredPosition;
+        for(float t=0;layer && t<2.6f;t+=Time.unscaledDeltaTime){
+            float focus=Mathf.SmoothStep(0,1,Mathf.Clamp01(t/.55f))*Mathf.Clamp01((2.6f-t)/.6f);
+            layer.localScale=Vector3.one*(1+.15f*focus);
+            layer.anchoredPosition=baseline+focus*(new Vector2(720,-420)-anchor*1.15f);
+            wash.Progress=Mathf.Clamp01(t/1.2f);wash.SetVerticesDirty();
+            stamp.gameObject.SetActive(t>.38f);stamp.localScale=Vector3.one*(1+1.6f*Mathf.Clamp01((.65f-t)/.27f));
+            yield return null;
+        }
+        if(layer){layer.localScale=Vector3.one;layer.anchoredPosition=baseline;}
+    }
     string StateName(string id)=>names[id]+"国";
     bool panelOpen,cityPreview;
     float newsUntil;

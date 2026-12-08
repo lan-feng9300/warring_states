@@ -19,7 +19,7 @@ namespace WarringStates.BattleCore.FieldBattle
                 !Enum.IsDefined(typeof(CommandType), c.Type) || string.IsNullOrWhiteSpace(c.Id)) return "指令无效";
             if (c.TargetOfficerId != null || (c.Stance.HasValue && c.Type != CommandType.SetStance) ||
                 (c.TargetZone.HasValue && c.Type != CommandType.Charge) ||
-                (c.TargetSquadId != null && c.Type != CommandType.Charge && c.Type != CommandType.Feint) ||
+                (c.TargetSquadId != null && c.Type != CommandType.Charge && c.Type != CommandType.ExploitOpening && c.Type != CommandType.Feint) ||
                 (c.SquadId != null && (c.Type == CommandType.Feint || c.Type == CommandType.SetStance || c.Type == CommandType.EndPursuit)))
                 return "目标无效";
             var a = Army(c.Side);
@@ -47,6 +47,17 @@ namespace WarringStates.BattleCore.FieldBattle
             var target = Enemy(a.Side).Squads.FirstOrDefault(u => u.Id == c.TargetSquadId && u.Active && !u.Concealed);
             if (c.TargetSquadId != null && target == null) return "目标无效";
             if (c.TargetZone.HasValue && !Enum.IsDefined(typeof(BattleZone), c.TargetZone.Value)) return "战区无效";
+            if (c.Type == CommandType.ExploitOpening)
+            {
+                var cue=Opportunity(c.Side);
+                if(cue==null || cue.Actor!=s || cue.Target!=target || s==null || target==null || !s.Active ||
+                    !target.Active || target.Concealed || s.Concealed || Tick<a.NextLocal) return "战机已失";
+                var rule=rules.Highlights[(int)s.Unit];
+                if(Tick<s.NextHighlight || s.Energy<Math.Max(rule.Cost,rule.MinEnergy) || s.Formation<rule.MinFormation)return "编队尚未就绪";
+                CommitHighlight(new Hit {Source=s,Target=target,Cause="乘隙出击",Morale=rule.Morale,Formation=rule.Formation},c.Id);
+                a.NextLocal=Tick+rules.Command.LocalCooldown;
+                return null;
+            }
             if (c.Type == CommandType.DeployReserve) return DeployReserve(a, c.SquadId);
             if (c.Type == CommandType.EnterWoodland)
             {

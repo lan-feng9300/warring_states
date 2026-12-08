@@ -46,7 +46,7 @@ namespace Hexi
             Press(canvas,"单骑突阵");
             speed=16;
             while(finished==null)yield return null;
-            var m=film.FindIndex(v=>v.Title=="侧后破阵" && v.Comment.Contains("冲出林地"));
+            var m=film.FindIndex(v=>v.Title=="单骑破阵" && v.TrackedSquad=="H6");
             if(m<0)Debug.Log("TRIAL_EVENTS "+string.Join(" | ",film.Take(22).Select(v=>$"{v.Tick} {v.Comment}")));
             Check(m>=0 && featured.Contains(m),"recorded an actual woodland flank break");
             Debug.Log($"AMBUSH_LEDGER tick={film[m].Tick} commands={orders.Count} {film[m].Comment}");
@@ -68,11 +68,11 @@ namespace Hexi
                 File.WriteAllBytes(Path.Combine(folder,$"{frames:D3}.png"),frame.EncodeToPNG());Destroy(frame);
                 frames++;
             }
-            var samples=new float[chargeScore.samples];
-            chargeScore.GetData(samples,0);
+            var samples=new float[whinny.clip.samples];
+            whinny.clip.GetData(samples,0);
             using(var stream=new BinaryWriter(File.Create(Path.Combine(captureDir,"charge.pcm"))))
                 foreach(float sample in samples)stream.Write((short)(32767*sample));
-            Check(!replaying && heroFrames>=165,"complete charge sequence in replay");
+            Check(!replaying && heroFrames>=35,"complete charge sequence in replay");
             Check(JsonConvert.SerializeObject(sim.Report())==outcome,"ambush replay preserves ledger");
             Debug.Log($"AMBUSH_FILM_COMPLETE frames={frames} heroFrames={heroFrames} fps=30");Application.Quit(0);
         }

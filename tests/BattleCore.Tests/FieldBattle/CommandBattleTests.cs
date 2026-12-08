@@ -363,6 +363,75 @@ public class CommandBattleTests
     }
 
     [Test]
+    public void OpeningOrderProducesImmediateAnchoredClipAndReplaysIdentically()
+    {
+        rules.Units[(int)UnitType.Archer].Range=100;
+        var input=Match(new[]{Unit("archer",UnitType.Archer)},new[]{Unit("foot",UnitType.Spear)});
+        var sim=new FieldBattleSimulation(rules,input);
+        sim.Advance(Array.Empty<BattleCommand>());
+        var cue=sim.Opportunity(BattleSide.Player)!;
+        Assert.That(cue.Remaining,Is.EqualTo(3));
+        Assert.That((cue.TargetId,cue.FocusX,cue.FocusY),Is.EqualTo(("foot",cue.Target.X,cue.Target.Y)));
+        var order=new BattleCommand{Id="opening",Tick=sim.Tick+1,Side=BattleSide.Player,
+            Type=cue.Recommended,SquadId=cue.Actor.Id,TargetSquadId=cue.TargetId};
+        var committed=sim.Advance(new[]{order});
+        Assert.That(committed.DirectorEvents.Single(e=>e.SourceId=="archer").CutIn,Is.True);
+        var restored=FieldBattleSimulation.Restore(rules,input,sim.Save());
+        var trace=new Dictionary<int,(decimal x,decimal y)>();
+        while(!sim.Complete){
+            trace[sim.Tick]=(sim.Squads[1].X,sim.Squads[1].Y);
+            sim.Advance(Array.Empty<BattleCommand>());restored.Advance(Array.Empty<BattleCommand>());
+        }
+        var report=sim.Report();var clip=report.Clips.First();
+        var json=JsonConvert.SerializeObject(report);
+        var reader=new JsonSerializerSettings{FloatParseHandling=FloatParseHandling.Decimal};
+        Assert.That(JsonConvert.SerializeObject(JsonConvert.DeserializeObject<BattleResultReport>(json,reader)),Is.EqualTo(json));
+        Assert.That(clip.Frames.Length,Is.GreaterThan(1));
+        Assert.That((clip.Event.SourceId,clip.Event.TargetId),Is.EqualTo(("archer","foot")));
+        foreach(var frame in clip.Frames.Where(f=>trace.ContainsKey(f.Tick)))
+            Assert.That((frame.TargetX,frame.TargetY),Is.EqualTo(trace[frame.Tick]));
+        Assert.That(clip.Event.Caption,Does.Not.Match(@"[+-]\d|士气|阵型"));
+        Assert.That(JsonConvert.SerializeObject(restored.Report()),Is.EqualTo(JsonConvert.SerializeObject(report)));
+    }
+
+    [TestCase(true,OpeningKind.IsolatedCommander)]
+    [TestCase(false,OpeningKind.ExposedArchers)]
+    public void GeometricOpeningExpiresWithoutConsumingRandomness(bool isolated,OpeningKind kind)
+    {
+        rules.Units[(int)UnitType.Archer].Range=100;
+        rules.Highlights[(int)UnitType.Archer].Prepare=20;
+        var input=Match(new[]{Unit("archer",UnitType.Archer)},new[]{Unit("guard",UnitType.Archer)});
+        if(isolated)input.Enemy.CommanderGuardId="guard";
+        var sim=new FieldBattleSimulation(rules,input);
+        for(int remaining=3;remaining>=1;remaining--){
+            sim.Advance(Array.Empty<BattleCommand>());
+            uint before=sim.RandomState;
+            var cue=sim.Opportunity(BattleSide.Player)!;
+            Assert.That((cue.Kind,cue.Remaining),Is.EqualTo((kind,remaining)));
+            Assert.That(sim.RandomState,Is.EqualTo(before));
+        }
+        sim.Advance(Array.Empty<BattleCommand>());
+        Assert.That(sim.Opportunity(BattleSide.Player),Is.Null);
+    }
+
+    [Test]
+    public void RoutedGuardAndOverwhelmingOrganizedStrengthTriggerBoundedPursuit()
+    {
+        var guard=Unit("guard",UnitType.Spear);guard.Morale=1;
+        var input=Match(new[]{Unit("lead",UnitType.Cavalry,n:5000)},new[]{guard,Unit("wing",UnitType.Spear,4)});
+        input.Enemy.CommanderGuardId="guard";
+        var sim=new FieldBattleSimulation(rules,input);
+        var step=sim.Advance(Array.Empty<BattleCommand>());
+        Assert.That(step.Outcome,Is.EqualTo(BattleOutcome.PlayerVictory));
+        Assert.That(step.DirectorEvents.Single(e=>e.Kind==DirectorKind.Encirclement).TargetId,Is.EqualTo("guard"));
+        while(!sim.Complete)sim.Advance(Array.Empty<BattleCommand>());
+        var report=sim.Report();
+        Assert.That(report.ElapsedTicks-report.DecisionTick,Is.LessThanOrEqualTo(8));
+        foreach(var squad in report.Armies.SelectMany(a=>a.Squads))
+            Assert.That(squad.Returned+squad.LightWounded+squad.HeavyWounded+squad.Dead+squad.Captured+squad.Escaped,Is.EqualTo(squad.Initial));
+    }
+
+    [Test]
     public void NearbyRoutsPropagateOneTickAtATimeAndChooseOneSource()
     {
         var first = Unit("A",UnitType.Shield,0);
@@ -378,6 +447,7 @@ public class CommandBattleTests
         Assert.That(opening.Events.Count(e=>e.Type=="Rout"),Is.EqualTo(2));
         Assert.That(opening.Events.Any(e=>e.Type=="Panic"),Is.False);
         var second=sim.Advance(Array.Empty<BattleCommand>());
+        Assert.That(second.DirectorEvents.Single(e=>e.Kind==DirectorKind.DominoRout).TargetId,Is.EqualTo("C"));
         var shock=second.Events.Single(e=>e.Type=="Panic");
         Assert.That((shock.SourceSquadId,shock.TargetSquadId,shock.MoraleDelta),
             Is.EqualTo(("A","C",-rules.Opportunities!.PanicMorale)));

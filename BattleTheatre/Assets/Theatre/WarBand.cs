@@ -62,6 +62,14 @@ namespace Hexi
                     stagger[slots[(recoilSlot+7*j)%after]]=.32f+(j%3)*.05f;
             }
         }
+        SpriteRenderer bannerEdge;
+        public void MarkCommander(){
+            banner.transform.localScale=Vector3.one*1.6f;
+            var gold=bannerEdge=Part("金边帅旗",banner.sprite,banner.transform.localPosition,4500);
+            gold.sortingOrder=banner.sortingOrder-1;gold.flipX=red;gold.transform.localScale=Vector3.one*1.68f;gold.color=Cutout.Ink("e5bc67");
+            var leader=Part("阵前主将",poses[1],new Vector2(dir*1.6f,-.55f),4510);
+            leader.flipX=red;leader.transform.localScale=Vector3.one*1.6f;
+        }
         public Sprite ChargeSprite=>poses[1];
         public Sprite StandardSprite=>banner.sprite;
         public Sprite ShadowSprite=>shadow.sprite;
@@ -186,6 +194,7 @@ namespace Hexi
                 engineView.transform.localRotation=Quaternion.Euler(0,0,-dir*recoil*21);
             }
             banner.sortingOrder=1060-Mathf.RoundToInt(Position.y*70);banner.transform.localRotation=Quaternion.Euler(0,0,dir*(2+2*Mathf.Sin(clock*.45f)));
+            if(bannerEdge!=null){bannerEdge.sortingOrder=banner.sortingOrder-1;bannerEdge.transform.localRotation=banner.transform.localRotation;}
             banner.color=new Color(1,1,1,alpha);shadow.sortingOrder=-3800;
             health.localScale=new Vector3(2.28f*soldiers/Squad.Initial,.12f,1);morale.localScale=new Vector3(2.28f*(float)Squad.Morale/100,.12f,1);
             morale.GetComponent<SpriteRenderer>().color=fleeing?Color.gray:steadyMorale;

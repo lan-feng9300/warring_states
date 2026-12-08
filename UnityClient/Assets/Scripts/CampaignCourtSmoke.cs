@@ -30,6 +30,34 @@ public sealed partial class CampaignBoard
             RenderTexture.ReleaseTemporary(target);Canvas.ForceUpdateCanvases();
         }
     }
+    IEnumerator VerifyShangcai(){
+        var timer=System.Diagnostics.Stopwatch.StartNew();
+        choosingCountry=false;army="Han1";selected="上蔡";tab=0;
+        Act(w=>w.Dispatch("Han1","上蔡"),"韩国出征上蔡","行军失败");
+        while(world.Turn<12 && world.Cities["上蔡"].Owner!=player && world.Armies[army].To!=""){
+            StartCoroutine(PlayTurns(1));
+            while(resolvingField){
+                if(captiveCard!=null){
+                    yield return null;CaptureCourt("07-captive");
+                    var g=world.FindGeneral(captiveCard);
+                    var before=world.Nations[player].Silver;var price=world.OfferPrice(g,true);
+                    var offer=buttons["rich"];
+                    if(offer.interactable){
+                        offer.onClick.Invoke();
+                        if(g.Nation!=player || g.HeldBy!="" || before-world.Nations[player].Silver!=price)
+                            throw new InvalidOperationException("俘将入册或扣款异常");
+                        Debug.Log($"SHANGCAI_JOIN commander={g.Name} price={price} nation={g.Nation}");
+                    }else buttons["later"].onClick.Invoke();
+                }
+                yield return null;
+            }
+        }
+        world.Audit();
+        yield return new WaitForSecondsRealtime(.7f);
+        CaptureCourt("08-territory");
+        Debug.Log($"SHANGCAI_RETURN owner={world.Cities["上蔡"].Owner} eliminated={world.Nations["Cai"].IsEliminated} fields={completedFields} turn={world.Turn} wall={timer.Elapsed.TotalSeconds:F2}");
+        Application.Quit(world.Cities["上蔡"].Owner==player && completedFields>0?0:2);
+    }
     IEnumerator TrialFieldCourt(){
         void Require(bool valid,string reason){
             if(valid)return;

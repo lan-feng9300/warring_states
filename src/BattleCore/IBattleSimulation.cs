@@ -17,7 +17,8 @@ namespace WarringStates.BattleCore
         Breakthrough,
         Feint,
         EndPursuit,
-        EnterWoodland
+        EnterWoodland,
+        ExploitOpening
     }
     public enum BattleOutcome { PlayerVictory, EnemyVictory, Draw }
 
@@ -38,6 +39,7 @@ namespace WarringStates.BattleCore
     {
         public int Tick { get; set; }
         public BattleOutcome? Outcome { get; set; }
+        public IReadOnlyList<FieldBattle.DirectorEvent> DirectorEvents { get; set; } = Array.Empty<FieldBattle.DirectorEvent>();
         public bool IsComplete { get; set; }
         public IReadOnlyList<BattleEvent> Events { get; set; } = Array.Empty<BattleEvent>();
     }

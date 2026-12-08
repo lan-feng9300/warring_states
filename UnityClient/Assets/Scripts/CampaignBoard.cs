@@ -57,6 +57,9 @@ public sealed partial class CampaignBoard : MonoBehaviour
             else Advance(3);
             return;
         }
+        if(Environment.GetCommandLineArgs().Contains("--shangcai-film")){
+            StartCoroutine(VerifyShangcai());return;
+        }
         bool realms=Environment.GetCommandLineArgs().Contains("--capture-realms");
         bool minor=Environment.GetCommandLineArgs().Contains("--capture-minor");
         bool construction=Environment.GetCommandLineArgs().Contains("--capture-construction");
@@ -116,6 +119,9 @@ public sealed partial class CampaignBoard : MonoBehaviour
         r.anchorMax=r.anchorMin=new Vector2(.5f,.5f);r.pivot=new Vector2(.5f,.5f);
         r.anchoredPosition=lastSafe.center-new Vector2(Screen.width,Screen.height)/2;r.localScale=Vector3.one*scale;page=r;
         Box("背景",0,0,1440,810,Field);
+        if(captiveCard!=null && world.FindGeneral(captiveCard) is General captive && captive.HeldBy!=""){
+            CaptiveDisposition(captive);return;
+        }
         if(choosingCountry){ChooseCountry();return;}
         Box("国印",26,16,52,52,Red);Label(names[player],26,15,52,52,35,Paper,true,TextAnchor.MiddleCenter);
         Label("战国",94,7,166,64,42,Paper,true);
@@ -181,7 +187,13 @@ public sealed partial class CampaignBoard : MonoBehaviour
         decimal silver=n.Silver,grain=n.Grain;
         var unit=world.Armies[army];string destination=unit.To;
         var projects=n.ActiveProjects.Select(p=>(p.Site,p.Landmark,level:p.Landmark.HasValue?n.CapitalLandmarks[p.Landmark.Value]:world.Cities[p.Site].CityLevel)).ToArray();
+        var owners=world.Cities.ToDictionary(k=>k.Key,k=>k.Value.Owner);
         Act(advance,"","",()=>{
+            foreach(var entry in owners.Where(k=>k.Value!=player && world.Cities[k.Key].Owner==player)){
+                conquestCity=entry.Key;
+                conquestSeal=world.Nations[entry.Value].IsEliminated?"灭"+names[entry.Value]+" · 开疆":"克 "+entry.Key;
+                tab=5;panelOpen=false;insideCapital=false;
+            }
             var notes=new List<string>();
             if(month!=world.Month)notes.Add($"{month%12+1} 月已结  ·  库银 {Delta(n.Silver-silver)}   粮储 {Delta(n.Grain-grain)}");
             else notes.Add($"{month%12+1} 月{new[]{"上","中","下"}[world.Turn%3]}旬");

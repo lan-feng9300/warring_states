@@ -38,6 +38,7 @@ public sealed partial class CampaignBoard
             return true;
         }
         try{
+            var captives=new List<string>();
             while(true){
                 var scratch=new Campaign(cfg,1011,player);
                 foreach(var action in history)action(scratch);
@@ -49,9 +50,19 @@ public sealed partial class CampaignBoard
                 var match=new CampaignMatch{Id=contact.Key,Site=contact.Site,Seed=(uint)(1011+scratch.Turn),
                     Player=ToField(scratch,ours),Enemy=ToField(scratch,theirs)};
                 match.Rewards=r=>RewardPreview(scratch,ours,theirs,match.Player,r);
+                match.Promoted=(r,side)=>{
+                    var unit=side==BattleSide.Player?ours:theirs;var g=scratch.GeneralFor(unit);
+                    return g!=null && General.Stars(g.Skill+scratch.FieldGrowth(g,Deeds(scratch,unit,r,side)))>General.Stars(g.Skill);
+                };
                 yield return EnterField(match);
                 var report=match.Result;
                 reviewKey=match.ReviewKey;
+                if(!match.SkipCeremony){
+                    foreach(var a in report.Armies.Where(a=>a.CommanderFlight==FlightFate.Captured)){
+                        var key=a.Side==BattleSide.Player?match.Player.GeneralKey:match.Enemy.GeneralKey;
+                        if(key!="")captives.Add(key);
+                    }
+                }
                 FieldLosses Losses(BattleSide side){
                     var rows=report.Armies.Single(a=>a.Side==side).Squads;
                     return new FieldLosses{Initial=rows.Sum(s=>s.Initial),Returned=rows.Sum(s=>s.Returned),
@@ -68,14 +79,51 @@ public sealed partial class CampaignBoard
                 lastFieldWinner=winner;completedFields++;
                 tab=0;selected=contact.Site;panelOpen=true;insideCapital=false;
             }
+            captiveCard=reviewKey==null?captives.FirstOrDefault():null;
+            deferConquest=captiveCard!=null || reviewKey!=null;
             CommitTurns(RunTurns,lastResult);
+            deferConquest=false;
             if(reviewKey!=null)OpenGeneral(reviewKey);
+            else if(captives.Count>0){
+                foreach(string key in captives){
+                    var captive=world.FindGeneral(key);if(captive==null || captive.HeldBy=="")continue;
+                    captiveCard=key;promiseCommand=false;Draw();
+                    while(captiveCard!=null && captive.HeldBy!="")yield return null;
+                    captiveCard=null;
+                }
+                captiveCard=null;tab=5;panelOpen=false;insideCapital=false;Draw();
+            }
+            else if(reports.Count>0 && tab!=5){tab=5;panelOpen=false;insideCapital=false;Draw();}
             if(reports.Count > 0 && Environment.GetCommandLineArgs().Contains("--gate1-smoke")){
                 world.Audit();
                 Debug.Log("GATE1_RETURN "+lastResult);
                 if(!Environment.GetCommandLineArgs().Contains("--capture-campaign"))Application.Quit();
             }
         }finally{resolvingField=false;}
+    }
+    bool deferConquest;
+    string captiveCard;
+    void CaptiveDisposition(General g){
+        Paint("scroll",270,66,900,670);
+        Label(g.Nation==player?"我将陷阵 · 赎回":"擒获敌将 · 军前听令",300,90,840,60,32,Red,true,TextAnchor.MiddleCenter);
+        CourtPortrait(g.Role,590,168,260,g.Origin);
+        Label(g.Name,360,445,720,66,46,Ink,true,TextAnchor.MiddleCenter);
+        Label($"统军 {General.Stars(g.Skill)}★　潜力 {General.Stars(g.Potential)}★",320,510,800,48,24,Ochre,true,TextAnchor.MiddleCenter);
+        string key=g.Key;
+        void Offer(bool high,int x){
+            bool promise=g.Nation!=player && promiseCommand;
+            decimal price=world.OfferPrice(g,high);
+            Btn(high?"rich":"offer",(g.Nation==player?"赎回":high?"厚礼招降":"招降")+$" · {price:0}银",x,578,186,48,
+                ()=>Act(w=>w.NegotiateGeneral(key,high,promise),"已归队","未能归队"),true,
+                world.Nations[player].Silver>=price && (g.Nation==player || world.Willingness(g,high,promise)>=world.RequiredWillingness));
+        }
+        Offer(false,315);
+        if(g.Nation!=player){
+            Offer(true,516);
+            Btn("promise","授一军 "+(promiseCommand?"✓":""),714,578,144,48,()=>{promiseCommand=!promiseCommand;Draw();},promiseCommand,world.Armies[player+"1"].To=="");
+            Btn("release","礼遇放归",876,578,178,48,()=>Act(w=>w.ReleaseGeneral(key),"已放归","未能放归"));
+        }
+        Btn("later","稍后处置 · 返回疆域",551,650,338,52,()=>captiveCard=null);
     }
     static CommanderDeeds Deeds(Campaign state,Army a,BattleResultReport report,BattleSide side){
         var row=report.Armies.Single(r=>r.Side==side);
@@ -107,6 +155,8 @@ public sealed partial class CampaignBoard
         var g=state.GeneralFor(a);
         return new CampaignForce{Nation=names[a.Nation],Commander=a.Commander==""?names[a.Nation]+"军主将":a.Commander,
         Soldiers=a.Soldiers,Training=a.Training,Energy=a.Energy,Specialty=g?.Specialty??-1,
+        Rank=g==null?"代理":$"{General.Stars(g.Skill)}★ 潜{General.Stars(g.Potential)}",
+        Bounty=g==null?"代理主将领军":a.Nation==player?state.BreakthroughPreview(g):$"悬赏 · 生擒{g.Name}　{General.Stars(g.Skill)}★ 潜{General.Stars(g.Potential)}★",
         GeneralKey=g?.Key??"",Doctrine=g==null?"":Campaign.Doctrine(g.Specialty),FormationBonus=g==null?0:state.FormationBonus(g)};
     }
 

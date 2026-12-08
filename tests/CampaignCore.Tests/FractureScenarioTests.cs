@@ -18,6 +18,9 @@ public class FractureScenarioTests
             .Select(General.Stars),Is.EqualTo(new[]{1,2,2,3,3,4,4,5,5,6,6,7,7}));
         var w=new Campaign(Config(),1011);
         var g=w.FindGeneral("Han/Commander")!;
+        Assert.That(w.BreakthroughPreview(g),Does.Contain("还差 10"));
+        Assert.That(General.NextStar(91.99m),Is.EqualTo(92));
+        Assert.That(General.NextStar(92),Is.Null);
         var deeds=new CommanderDeeds{Rating=9.14m,Impact=10,SpecialtyHighlights=11};
         Assert.That(w.GrowthParts(g,deeds),Is.EqualTo((0.73m,0.5m)));
         deeds.SpecialtyHighlights=0;

@@ -5,10 +5,22 @@ using UnityEngine.UI;
 // A city's surrounding territory follows its owner, including after capture.
 public sealed class RealmWash : MaskableGraphic
 {
+    public float Progress;
     public Dictionary<string,Vector2> Sites;
     public WarringStates.CampaignCore.Campaign World;
     protected override void OnPopulateMesh(VertexHelper mesh){
         mesh.Clear();
+        if(Sites==null){
+            Vector2 center=rectTransform.rect.center;float radius=105*Progress;
+            Color tint=color;tint.a=.65f*(1-Progress);
+            for(int i=0;i<=48;i++){
+                float angle=i*Mathf.PI/24;var axis=new Vector2(Mathf.Cos(angle),Mathf.Sin(angle)*.64f);
+                mesh.AddVert(center+axis*radius,tint,Vector2.zero);
+                mesh.AddVert(center+axis*(radius+9),Color.clear,Vector2.zero);
+                if(i>0){int n=2*i;mesh.AddTriangle(n-2,n-1,n+1);mesh.AddTriangle(n-2,n+1,n);}
+            }
+            return;
+        }
         foreach(var site in Sites){
             var polygon=new List<Vector2>{new Vector2(24,138),new Vector2(944,138),new Vector2(944,708),new Vector2(24,708)};
             foreach(var other in Sites){
